@@ -81,7 +81,8 @@ jobs:
           "$BT/apksigner" verify --verbose --print-certs toeic-550-app.apk
           rm -f release.p12 aligned.apk
           unzip -l toeic-550-app.apk | grep -E "index.android.bundle|AndroidManifest.xml|META-INF/" || true
-          echo "JPEG drawables/assets in APK: $(unzip -l toeic-550-app.apk | grep -ciE 'vocab_v[0-9]+|grammar_g[0-9]+|assets/vocab|assets/grammar')"
+          # R8 縮短了資源名稱（res/xx.jpg），所以直接數 JPEG 數量：應為 160（140 單字＋20 文法）
+          echo "JPEG images in APK: $(unzip -l toeic-550-app.apk | grep -cE 'res/.*\.jpg$')"
           ls -l toeic-550-app.apk
 
       - uses: actions/upload-artifact@v4
