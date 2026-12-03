@@ -5,11 +5,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { speak, stopSpeaking } from '../audio';
 import { Button, Collapsible, IconBadge, LevelSwitcher, LevelTag, ProgressBar, ScreenTitle, SectionLabel, SpeakIcon } from '../components/ui';
+import { DrillSession } from '../components/GrammarDrill';
 import { GRAMMAR, type GrammarLesson } from '../data/grammar';
+import { DRILL_MAP, drillsFor, type GrammarDrill } from '../data/grammarDrills';
 import { GRAMMAR_IMAGES } from '../data/grammarImages';
 import type { Level } from '../data/levels';
 import { useNav } from '../nav';
-import { useStore } from '../store';
+import { useStore, type AppState } from '../store';
 import { colors, radius, shadow } from '../theme';
 
 const TOTAL = 5;
@@ -24,15 +26,29 @@ export function GrammarScreen() {
   const { state } = useStore();
   const { params, setFocus } = useNav();
   const [openId, setOpenId] = useState<string | null>(null);
+  /** 刷題中：課程 id，或 'weak'（弱點特訓） */
+  const [drillId, setDrillId] = useState<string | null>(null);
+  const [weakItems, setWeakItems] = useState<GrammarDrill[]>([]);
 
   useEffect(() => {
-    if (params.grammarLesson) setOpenId(params.grammarLesson);
-  }, [params.nonce, params.grammarLesson]);
+    if (params.grammarDrill === 'weak') {
+      setWeakItems(weakDrills(state));
+      setOpenId(null);
+      setDrillId('weak');
+    } else if (params.grammarDrill) {
+      setOpenId(null);
+      setDrillId(params.grammarDrill);
+    } else if (params.grammarLesson) {
+      setDrillId(null);
+      setOpenId(params.grammarLesson);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.nonce, params.grammarLesson, params.grammarDrill]);
 
   // 用 layout effect：進入課程的第一幀就藏起分頁列，避免閃一下
   useLayoutEffect(() => {
-    setFocus(openId !== null);
-  }, [openId, setFocus]);
+    setFocus(openId !== null || drillId !== null);
+  }, [openId, drillId, setFocus]);
 
   useEffect(() => () => stopSpeaking(), []);
 
@@ -43,12 +59,38 @@ export function GrammarScreen() {
   const idx = GRAMMAR.findIndex((g) => g.id === openId);
   const lesson = idx >= 0 ? GRAMMAR[idx] : null;
 
+  if (drillId) {
+    const dIdx = GRAMMAR.findIndex((g) => g.id === drillId);
+    const dLesson = dIdx >= 0 ? GRAMMAR[dIdx] : null;
+    const nextLesson = dLesson && dIdx < GRAMMAR.length - 1 && GRAMMAR[dIdx + 1].level <= state.level ? GRAMMAR[dIdx + 1] : null;
+    const items = drillId === 'weak' ? weakItems : drillsFor(drillId);
+    return (
+      <DrillSession
+        key={drillId}
+        title={dLesson ? `第 ${dIdx + 1} 課刷題・${shortTitle(dLesson.titleZh)}` : `弱點特訓・${items.length} 題`}
+        items={items}
+        lessonId={dLesson ? dLesson.id : undefined}
+        weakMode={drillId === 'weak'}
+        onExit={() => {
+          stopSpeaking();
+          setDrillId(null);
+        }}
+        onNextLesson={nextLesson ? () => setDrillId(nextLesson.id) : undefined}
+      />
+    );
+  }
+
   if (lesson) {
     return (
       <StepFlow
         key={lesson.id}
         lesson={lesson}
         index={idx}
+        onDrill={() => {
+          stopSpeaking();
+          setOpenId(null);
+          setDrillId(lesson.id);
+        }}
         onClose={() => {
           stopSpeaking();
           setOpenId(null);
@@ -112,7 +154,7 @@ export function GrammarScreen() {
                           </Text>
                         </View>
                       </View>
-                      <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                      <DrillPill stat={state.drill[g.id]} total={drillsFor(g.id).length} onPress={() => setDrillId(g.id)} testID={`drill-pill-${g.id}`} />
                     </Pressable>
                   </View>
                 );
@@ -123,6 +165,51 @@ export function GrammarScreen() {
       })}
     </ScrollView>
   );
+}
+
+/** 列表上的「刷題」小按鈕：顯示最佳成績，滿分換成星星 */
+function DrillPill({ stat, total, onPress, testID }: { stat?: AppState['drill'][string]; total: number; onPress: () => void; testID: string }) {
+  const best = stat?.best ?? 0;
+  const perfect = !!stat && best >= total;
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={`刷題 ${best} / ${total}`}
+      testID={testID}
+      style={({ pressed }) => [styles.drillPill, perfect && styles.drillPillDone, pressed && { opacity: 0.75 }]}
+    >
+      {perfect ? <Ionicons name="star" size={11} color="#fff" /> : null}
+      <Text style={[styles.drillPillText, perfect && { color: '#fff' }]}>{perfect ? `${best}/${total}` : `刷題 ${best}/${total}`}</Text>
+    </Pressable>
+  );
+}
+
+/** 弱點特訓：先放錯題本裡的文法刷題，再從最弱的課補題，湊到 10 題以上 */
+export function weakLessons(state: AppState): { lessonId: string; count: number }[] {
+  const m = new Map<string, number>();
+  for (const x of state.mistakes) if (x.grammarLessonId) m.set(x.grammarLessonId, (m.get(x.grammarLessonId) ?? 0) + 1);
+  return [...m.entries()].map(([lessonId, count]) => ({ lessonId, count })).sort((a, b) => b.count - a.count);
+}
+function weakDrills(state: AppState): GrammarDrill[] {
+  const missed = state.mistakes.filter((x) => x.part === 'gd').map((x) => DRILL_MAP.get(x.qid)).filter((d): d is GrammarDrill => !!d);
+  const lessons = weakLessons(state);
+  const rank = new Map(lessons.map((l, i) => [l.lessonId, i]));
+  missed.sort((a, b) => (rank.get(a.lessonId) ?? 99) - (rank.get(b.lessonId) ?? 99));
+  const out = [...missed];
+  const have = new Set(out.map((d) => d.id));
+  for (const l of lessons) {
+    if (out.length >= 10) break;
+    for (const d of drillsFor(l.lessonId)) {
+      if (out.length >= 10) break;
+      if (!have.has(d.id)) {
+        out.push(d);
+        have.add(d.id);
+      }
+    }
+  }
+  return out.slice(0, 20);
 }
 
 /** 把 **字** 標成藍色 */
@@ -219,11 +306,13 @@ function StepFlow({
   index,
   onClose,
   onNext,
+  onDrill,
 }: {
   lesson: GrammarLesson;
   index: number;
   onClose: () => void;
   onNext?: () => void;
+  onDrill: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { markGrammar } = useStore();
@@ -396,8 +485,11 @@ function StepFlow({
           <Button label={primary.label} tone="dark" disabled={primary.disabled} onPress={primary.go} testID="gstep-next" style={styles.bigBtn} />
         ) : (
           <View style={{ gap: 10 }}>
-            {onNext ? <Button label="下一課" icon="arrow-forward" tone="dark" onPress={onNext} testID="gstep-next-lesson" style={styles.bigBtn} /> : null}
-            <Button label="完成，回文法列表" tone="outline" onPress={onClose} testID="gstep-done-list" style={styles.bigBtn} />
+            <Button label="馬上連刷這課 10 題" icon="flash-outline" tone="dark" onPress={onDrill} testID="gstep-drill" style={styles.bigBtn} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              {onNext ? <Button label="下一課" icon="arrow-forward" tone="outline" onPress={onNext} testID="gstep-next-lesson" style={[styles.bigBtn, { flex: 1 }]} /> : null}
+              <Button label="回文法列表" tone="outline" onPress={onClose} testID="gstep-done-list" style={[styles.bigBtn, { flex: 1 }]} />
+            </View>
           </View>
         )}
       </View>
@@ -430,6 +522,9 @@ const styles = StyleSheet.create({
   },
   listDivider: { height: 1, backgroundColor: colors.divider, marginLeft: 102 },
   thumbWrap: { width: 72, height: 44 },
+  drillPill: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 28, paddingHorizontal: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.primaryLine, backgroundColor: colors.primarySoft },
+  drillPillDone: { backgroundColor: colors.ink, borderColor: colors.ink },
+  drillPillText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark, fontVariant: ['tabular-nums'] },
   thumb: { width: 72, height: 44, borderRadius: 10, backgroundColor: colors.slateSoft },
   lessonRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15, paddingHorizontal: 16 },
   num: {

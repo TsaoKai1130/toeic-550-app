@@ -3,7 +3,9 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import type { Level } from './data/levels';
 import { PART2 } from './data/part2';
-import { PART5 } from './data/part5';
+import { DIALOGUE_Q_MAP } from './data/listeningDialogues';
+import { P6_Q_MAP } from './data/part6';
+import { PART5_ALL } from './data/reading';
 import { PART7 } from './data/part7';
 import { VOCAB } from './data/vocab';
 
@@ -11,8 +13,20 @@ export const TOTAL_DAYS = 60;
 const STORAGE_KEY = 'toeic550:v1';
 
 export type PartKey = 'p2' | 'p5' | 'p7';
-/** 錯題本的分類：三個 Part 之外，再加上「單字快測／PK」答錯的字（vw） */
-export type MistakePart = PartKey | 'vw';
+/** 錯題本的分類：Part 2／5／7、單字（vw）、文法刷題（gd）、Part 6 短文（p6）、Part 3/4 短對話（p3） */
+export type MistakePart = PartKey | 'vw' | 'gd' | 'p6' | 'p3';
+
+/** 文法刷題營：每課的最佳成績 */
+export interface DrillStat {
+  /** 最佳一次「第一次就答對」的題數 */
+  best: number;
+  /** 題數（目前每課 10 題） */
+  total: number;
+  /** 刷完幾輪 */
+  runs: number;
+  /** 最近一次刷完的日期 */
+  last: string;
+}
 
 /** 貼文抽字存下來的「我的單字本」 */
 export interface Notebook {
@@ -49,6 +63,8 @@ export interface Mistake {
   qid: string;
   wrongCount: number;
   addedAt: number;
+  /** 對應的文法課（g1–g20），用來算弱點 */
+  grammarLessonId?: string;
 }
 
 export interface AppState {
@@ -84,6 +100,10 @@ export interface AppState {
   progress: Record<string, number>;
   /** 我的單字本（貼文抽字） */
   notebooks: Notebook[];
+  /** 文法刷題營：課程 id → 成績 */
+  drill: Record<string, DrillStat>;
+  /** 答對過的題目（例如 p5:p5x-001），給「只刷未答對」用 */
+  solved: Record<string, true>;
 }
 
 export const initialState: AppState = {
@@ -106,6 +126,8 @@ export const initialState: AppState = {
   mistakes: [],
   progress: { p2: 0, p5: 0, p7: 0, sp: 0, wr: 0 },
   notebooks: [],
+  drill: {},
+  solved: {},
 };
 
 // ---------- 日期工具 ----------
@@ -165,7 +187,9 @@ type Action =
   | { type: 'markWriting'; id: string }
   | { type: 'saveNotebook'; notebook: Notebook }
   | { type: 'deleteNotebook'; id: string }
-  | { type: 'answer'; part: MistakePart; qid: string; correct: boolean; fromRetest?: boolean }
+  | { type: 'answer'; part: MistakePart; qid: string; correct: boolean; fromRetest?: boolean; lessonId?: string }
+  | { type: 'addMistakes'; items: { part: MistakePart; qid: string; lessonId?: string }[] }
+  | { type: 'drillDone'; lessonId: string; firstTry: number; total: number }
   | { type: 'removeMistake'; key: string }
   | { type: 'setProgress'; part: string; index: number }
   | { type: 'reset' };
@@ -237,16 +261,41 @@ function reducer(state: AppState, action: Action): AppState {
         const found = mistakes.find((m) => m.key === key);
         mistakes = found
           ? mistakes.map((m) => (m.key === key ? { ...m, wrongCount: m.wrongCount + 1 } : m))
-          : [...mistakes, { key, part: action.part, qid: action.qid, wrongCount: 1, addedAt: Date.now() }];
+          : [
+              ...mistakes,
+              { key, part: action.part, qid: action.qid, wrongCount: 1, addedAt: Date.now(), ...(action.lessonId ? { grammarLessonId: action.lessonId } : {}) },
+            ];
       } else if (action.fromRetest) {
         mistakes = mistakes.filter((m) => m.key !== key);
       }
       return {
         ...state,
         mistakes,
+        solved: action.correct && !state.solved[key] ? { ...state.solved, [key]: true } : state.solved,
         totalAnswered: state.totalAnswered + 1,
         totalCorrect: state.totalCorrect + (action.correct ? 1 : 0),
       };
+    }
+    case 'addMistakes': {
+      let mistakes = state.mistakes;
+      for (const it of action.items) {
+        const key = `${it.part}:${it.qid}`;
+        const found = mistakes.find((m) => m.key === key);
+        mistakes = found
+          ? mistakes.map((m) => (m.key === key ? { ...m, wrongCount: m.wrongCount + 1 } : m))
+          : [...mistakes, { key, part: it.part, qid: it.qid, wrongCount: 1, addedAt: Date.now(), ...(it.lessonId ? { grammarLessonId: it.lessonId } : {}) }];
+      }
+      return { ...state, mistakes };
+    }
+    case 'drillDone': {
+      const prev = state.drill[action.lessonId];
+      const stat: DrillStat = {
+        best: Math.max(prev?.best ?? 0, action.firstTry),
+        total: action.total,
+        runs: (prev?.runs ?? 0) + 1,
+        last: dateStr(),
+      };
+      return { ...state, drill: { ...state.drill, [action.lessonId]: stat } };
     }
     case 'saveNotebook':
       return { ...state, notebooks: [action.notebook, ...state.notebooks.filter((n) => n.id !== action.notebook.id)] };
@@ -283,6 +332,8 @@ function sanitize(raw: unknown): AppState {
     mistakes: Array.isArray(r.mistakes) ? r.mistakes : [],
     progress: { ...initialState.progress, ...(r.progress ?? {}) },
     notebooks: Array.isArray(r.notebooks) ? r.notebooks.filter((n) => n && typeof n.id === 'string' && Array.isArray(n.itemIds)) : [],
+    drill: r.drill && typeof r.drill === 'object' ? r.drill : {},
+    solved: r.solved && typeof r.solved === 'object' ? r.solved : {},
   };
 }
 
@@ -301,7 +352,11 @@ interface StoreValue {
   markSpoken: (id: string) => void;
   markPattern: (id: string) => void;
   markWriting: (id: string) => void;
-  recordAnswer: (part: MistakePart, qid: string, correct: boolean, fromRetest?: boolean) => void;
+  recordAnswer: (part: MistakePart, qid: string, correct: boolean, fromRetest?: boolean, lessonId?: string) => void;
+  /** 模考交卷後「一鍵收錄所有錯題」 */
+  addMistakes: (items: { part: MistakePart; qid: string; lessonId?: string }[]) => void;
+  /** 刷完一課：記下成績 */
+  finishDrill: (lessonId: string, firstTry: number, total: number) => void;
   /** 單字快測／PK 答錯：收進錯題本，並排進今天的遺忘曲線複習 */
   missWord: (id: string) => void;
   saveNotebook: (n: Notebook) => void;
@@ -357,8 +412,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const markPattern = useCallback((id: string) => dispatch({ type: 'markPattern', id }), []);
   const markWriting = useCallback((id: string) => dispatch({ type: 'markWriting', id }), []);
   const recordAnswer = useCallback(
-    (part: MistakePart, qid: string, correct: boolean, fromRetest?: boolean) =>
-      dispatch({ type: 'answer', part, qid, correct, fromRetest }),
+    (part: MistakePart, qid: string, correct: boolean, fromRetest?: boolean, lessonId?: string) =>
+      dispatch({ type: 'answer', part, qid, correct, fromRetest, lessonId }),
+    [],
+  );
+  const addMistakes = useCallback(
+    (items: { part: MistakePart; qid: string; lessonId?: string }[]) => dispatch({ type: 'addMistakes', items }),
+    [],
+  );
+  const finishDrill = useCallback(
+    (lessonId: string, firstTry: number, total: number) => dispatch({ type: 'drillDone', lessonId, firstTry, total }),
     [],
   );
   const missWord = useCallback((id: string) => {
@@ -394,6 +457,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       markPattern,
       markWriting,
       recordAnswer,
+      addMistakes,
+      finishDrill,
       missWord,
       saveNotebook,
       deleteNotebook,
@@ -402,7 +467,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       resetAll,
       masteredCount,
     }),
-    [state, ready, toggleBlock, checkIn, setVocab, toggleGrammar, markGrammar, setReminder, setLevel, markSpoken, markPattern, markWriting, recordAnswer, missWord, saveNotebook, deleteNotebook, removeMistake, setProgress, resetAll, masteredCount],
+    [state, ready, toggleBlock, checkIn, setVocab, toggleGrammar, markGrammar, setReminder, setLevel, markSpoken, markPattern, markWriting, recordAnswer, addMistakes, finishDrill, missWord, saveNotebook, deleteNotebook, removeMistake, setProgress, resetAll, masteredCount],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
@@ -416,7 +481,8 @@ export function useStore(): StoreValue {
 
 // ---------- 題庫查詢 ----------
 export const P2_MAP = new Map(PART2.map((q) => [q.id, q]));
-export const P5_MAP = new Map(PART5.map((q) => [q.id, q]));
+export const P5_MAP = new Map(PART5_ALL.map((q) => [q.id, q]));
+export { DIALOGUE_Q_MAP, P6_Q_MAP };
 export const P7_Q_MAP = new Map(
   PART7.flatMap((p) => p.questions.map((q) => [q.id, { passage: p, question: q }] as const)),
 );

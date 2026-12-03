@@ -5,12 +5,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import { stopSpeaking } from '../audio';
 import { Part2Card, Part5Card, Part7Block } from '../components/QuestionCards';
 import { PatternPanel } from '../components/PatternPanel';
+import { DialoguePanel, MockPanel, P5Endless, Part6Panel } from '../components/PracticePanels';
 import { SpeakingPanel } from '../components/SpeakingPanel';
-import { Button, Card, LevelTag, ProgressBar, ScreenTitle, Segmented, type IconName } from '../components/ui';
+import { Button, Card, LevelTag, Pill, ProgressBar, ScreenTitle, Segmented, type IconName } from '../components/ui';
 import { WritingPanel } from '../components/WritingPanel';
 import { forLevel } from '../data/levels';
 import { PART2 } from '../data/part2';
-import { PART5 } from '../data/part5';
+import { DIALOGUES } from '../data/listeningDialogues';
+import { PART5_ALL as PART5 } from '../data/reading';
 import { PART7 } from '../data/part7';
 import { useNav, type PracticeSkill } from '../nav';
 import { useStore, type PartKey } from '../store';
@@ -31,7 +33,9 @@ export function PracticeScreen() {
   const { params } = useNav();
   const [skill, setSkill] = useState<PracticeSkill>('listening');
   const [speakMode, setSpeakMode] = useState<'patterns' | 'scene'>('patterns');
-  const [readPart, setReadPart] = useState<'p5' | 'p7'>('p5');
+  const [readPart, setReadPart] = useState<'p5' | 'p6' | 'p7' | 'mock'>('p5');
+  const [p5Mode, setP5Mode] = useState<'seq' | 'random' | 'unsolved'>('seq');
+  const [listenPart, setListenPart] = useState<'p2' | 'p3'>('p2');
   /** 本次開啟 App 後的作答紀錄（題目 id → 選的選項），切換技能也不會消失 */
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -44,7 +48,7 @@ export function PracticeScreen() {
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [skill, readPart, state.progress, state.level]);
+  }, [skill, readPart, p5Mode, listenPart, state.progress, state.level]);
 
 
   return (
@@ -65,15 +69,49 @@ export function PracticeScreen() {
         }}
       />
 
-      {skill === 'listening' ? <Quiz mode="p2" answers={answers} setAnswers={setAnswers} /> : null}
+      {skill === 'listening' ? (
+        <>
+          <View style={styles.listenRow}>
+            {(
+              [
+                { key: 'p2', title: 'Part 2 單句問答', sub: `${PART2.length} 題` },
+                { key: 'p3', title: 'Part 3/4 情境短對話', sub: `${DIALOGUES.length} 組／${DIALOGUES.reduce((n, d) => n + d.questions.length, 0)} 題` },
+              ] as const
+            ).map((it) => {
+              const on = listenPart === it.key;
+              return (
+                <Pressable
+                  key={it.key}
+                  onPress={() => {
+                    stopSpeaking();
+                    setListenPart(it.key);
+                  }}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  testID={`listen-${it.key}`}
+                  style={[styles.listenOpt, on && styles.listenOn]}
+                >
+                  <Text style={[styles.listenTitle, on && { color: '#fff' }]} numberOfLines={1}>
+                    {it.title}
+                  </Text>
+                  <Text style={[styles.listenSub, on && { color: 'rgba(255,255,255,0.75)' }]}>{it.sub}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {listenPart === 'p2' ? <Quiz mode="p2" answers={answers} setAnswers={setAnswers} /> : <DialoguePanel />}
+        </>
+      ) : null}
       {skill === 'reading' ? (
         <>
           <Segmented
             compact
             style={styles.subSeg}
             items={[
-              { key: 'p5', label: 'Part 5 填空' },
-              { key: 'p7', label: 'Part 7 短文' },
+              { key: 'p5', label: 'Part 5 單句', testID: 'read-p5' },
+              { key: 'p6', label: 'Part 6 短文', testID: 'read-p6' },
+              { key: 'p7', label: 'Part 7 閱讀', testID: 'read-p7' },
+              { key: 'mock', label: '限時模考', testID: 'read-mock' },
             ]}
             value={readPart}
             onChange={(k) => {
@@ -81,7 +119,25 @@ export function PracticeScreen() {
               setReadPart(k);
             }}
           />
-          <Quiz mode={readPart} answers={answers} setAnswers={setAnswers} />
+          {readPart === 'p5' ? (
+            <>
+              <View style={styles.modeRow}>
+                {(
+                  [
+                    { key: 'seq', label: '順序刷題' },
+                    { key: 'random', label: '無限隨機刷' },
+                    { key: 'unsolved', label: '只刷未答對' },
+                  ] as const
+                ).map((m) => (
+                  <Pill key={m.key} label={m.label} active={p5Mode === m.key} onPress={() => setP5Mode(m.key)} />
+                ))}
+              </View>
+              {p5Mode === 'seq' ? <Quiz mode="p5" answers={answers} setAnswers={setAnswers} /> : <P5Endless key={p5Mode} mode={p5Mode} />}
+            </>
+          ) : null}
+          {readPart === 'p6' ? <Part6Panel /> : null}
+          {readPart === 'p7' ? <Quiz mode="p7" answers={answers} setAnswers={setAnswers} /> : null}
+          {readPart === 'mock' ? <MockPanel /> : null}
         </>
       ) : null}
       {skill === 'speaking' ? (
@@ -133,7 +189,7 @@ function Quiz({
   const answer = (qid: string, correctKey: string, choice: string) => {
     if (answers[qid] !== undefined) return;
     setAnswers((a) => ({ ...a, [qid]: choice }));
-    recordAnswer(mode, qid, choice === correctKey);
+    recordAnswer(mode, qid, choice === correctKey, false, mode === 'p5' ? p5.find((q) => q.id === qid)?.lessonId : undefined);
   };
 
   const go = (next: number) => {
@@ -254,7 +310,13 @@ function Quiz({
 const styles = StyleSheet.create({
   content: { padding: 20, paddingBottom: 40 },
   speakSeg: { alignSelf: 'flex-start', width: 260, marginBottom: 14 },
-  subSeg: { alignSelf: 'flex-start', width: 220 },
+  subSeg: { alignSelf: 'stretch', marginBottom: 12 },
+  modeRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  listenRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  listenOpt: { flex: 1, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 10, paddingHorizontal: 12 },
+  listenOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  listenTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+  listenSub: { fontSize: 12, color: colors.textSub, marginTop: 2 },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   partTitle: { fontSize: 13, fontWeight: '600', color: colors.textSub },
   count: { fontSize: 13, fontWeight: '600', color: colors.textSub, fontVariant: ['tabular-nums'] },

@@ -1,6 +1,7 @@
 import { GRAMMAR, type GrammarLesson } from './data/grammar';
 import { PART2, type Part2Question } from './data/part2';
-import { PART5, type Part5Question } from './data/part5';
+import type { Part5Question } from './data/part5';
+import { PART5_ALL as PART5 } from './data/reading';
 import { PHRASES, type Phrase } from './data/phrases';
 import { QA_BANK, type QA } from './data/qa';
 import { VOCAB, type VocabWord } from './data/vocab';

@@ -61,3 +61,33 @@ export function speakSequence(
   };
   playAt(0);
 }
+
+/** 依序朗讀對話：每一句可設定音高（區分 A／B 兩位說話者）。 */
+export function speakLines(
+  lines: { text: string; pitch: number }[],
+  speed: Speed = 'normal',
+  gapMs = 450,
+  onEnd?: () => void,
+): void {
+  stopSpeaking();
+  const mine = token;
+  const playAt = (i: number) => {
+    if (mine !== token) return;
+    if (i >= lines.length) {
+      onEnd?.();
+      return;
+    }
+    const next = () => {
+      if (mine !== token) return;
+      gapTimer = setTimeout(() => playAt(i + 1), gapMs);
+    };
+    Speech.speak(lines[i].text, {
+      language: 'en-US',
+      rate: SPEED_RATE[speed],
+      pitch: lines[i].pitch,
+      onDone: next,
+      onError: next,
+    });
+  };
+  playAt(0);
+}

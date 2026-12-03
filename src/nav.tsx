@@ -14,6 +14,8 @@ export interface NavParams {
   practiceMode?: PartKey;
   practiceSkill?: PracticeSkill;
   grammarLesson?: string;
+  /** 直接開刷題：課程 id，或 'weak'（弱點特訓） */
+  grammarDrill?: string;
   /** 每次導航都會遞增，讓畫面知道「又被導航了一次」 */
   nonce: number;
 }

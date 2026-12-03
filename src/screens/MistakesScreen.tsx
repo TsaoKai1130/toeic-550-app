@@ -4,9 +4,15 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { speakSequence, stopSpeaking, type Speed } from '../audio';
 import { Part2Card, Part5Card, Part5Explain, Part7Block } from '../components/QuestionCards';
 import { ChoiceList } from '../components/ChoiceList';
-import { AudioPair, Button, Card, ExplainBox, IconBadge, ProgressBar, ScreenTitle, Segmented, SpeedToggle, Tag } from '../components/ui';
+import { DrillCard } from '../components/GrammarDrill';
+import { DialoguePlayer, DialogueScript, Part6Text } from '../components/PracticeCards';
+import { AudioPair, Button, Card, Collapsible, ExplainBox, IconBadge, Pill, ProgressBar, ScreenTitle, SpeedToggle, Tag } from '../components/ui';
+import { GRAMMAR } from '../data/grammar';
+import { DRILL_KIND_LABEL, DRILL_MAP, drillSentence } from '../data/grammarDrills';
 import { PART5_TOPIC_LABEL } from '../data/part5';
-import { P2_MAP, P5_MAP, P7_Q_MAP, useStore, type Mistake, type MistakePart } from '../store';
+import { useNav } from '../nav';
+import { DIALOGUE_Q_MAP, P2_MAP, P5_MAP, P6_Q_MAP, P7_Q_MAP, useStore, type Mistake, type MistakePart } from '../store';
+import { weakLessons } from './GrammarScreen';
 import { makeChoices } from '../utils/vocabQuiz';
 import { ALL_QUIZ_ITEMS, BANK, toQuizItem } from '../vocabBank';
 import { colors, font, radius } from '../theme';
@@ -18,10 +24,16 @@ const PART_LABEL: Record<MistakePart, string> = {
   p2: 'Part 2 聽力問答',
   p5: 'Part 5 文法與單字',
   p7: 'Part 7 短篇閱讀',
+  gd: '文法刷題',
+  p6: 'Part 6 短文填空',
+  p3: 'Part 3/4 短對話',
 };
+const ORDER: MistakePart[] = ['gd', 'vw', 'p2', 'p3', 'p5', 'p6', 'p7'];
+const SHORT: Record<MistakePart, string> = { gd: '文法', vw: '單字', p2: 'P2', p3: 'P3/4', p5: 'P5', p6: 'P6', p7: 'P7' };
 
 export function MistakesScreen() {
   const { state, removeMistake, recordAnswer } = useStore();
+  const { navigate } = useNav();
   const [filter, setFilter] = useState<Filter>('all');
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -32,16 +44,12 @@ export function MistakesScreen() {
 
   useEffect(() => () => stopSpeaking(), []);
 
-  const counts = useMemo(
-    () => ({
-      all: state.mistakes.length,
-      p2: state.mistakes.filter((m) => m.part === 'p2').length,
-      p5: state.mistakes.filter((m) => m.part === 'p5').length,
-      p7: state.mistakes.filter((m) => m.part === 'p7').length,
-      vw: state.mistakes.filter((m) => m.part === 'vw').length,
-    }),
-    [state.mistakes],
-  );
+  const counts = useMemo(() => {
+    const c = { all: state.mistakes.length } as Record<Filter, number>;
+    for (const k of ORDER) c[k] = state.mistakes.filter((m) => m.part === k).length;
+    return c;
+  }, [state.mistakes]);
+  const weak = useMemo(() => weakLessons(state), [state]);
 
   const filtered = state.mistakes.filter((m) => filter === 'all' || m.part === filter);
 
@@ -66,7 +74,7 @@ export function MistakesScreen() {
     const onAnswer = (m: Mistake, choice: string) => {
       if (rAnswers[m.qid] !== undefined) return;
       setRAnswers((a) => ({ ...a, [m.qid]: choice }));
-      recordAnswer(m.part, m.qid, isCorrect(m, choice), true);
+      recordAnswer(m.part, m.qid, isCorrect(m, choice), true, m.grammarLessonId);
     };
 
     return (
@@ -117,25 +125,75 @@ export function MistakesScreen() {
   }
 
   // ---------------- 清單畫面 ----------------
-  const groups: MistakePart[] = filter === 'all' ? ['vw', 'p2', 'p5', 'p7'] : [filter];
+  const groups: MistakePart[] = filter === 'all' ? ORDER : [filter];
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <ScreenTitle title="錯題本" subtitle="答錯的題目會自動收進來，重測答對就畢業" />
-      <Segmented
-        items={[
-          { key: 'all', label: `全部 ${counts.all}` },
-          { key: 'p2', label: `P2 ${counts.p2}` },
-          { key: 'p5', label: `P5 ${counts.p5}` },
-          { key: 'p7', label: `P7 ${counts.p7}` },
-          { key: 'vw', label: `單字 ${counts.vw}` },
-        ]}
-        value={filter}
-        onChange={(f) => {
-          stopSpeaking();
-          setFilter(f);
-        }}
-      />
+      {state.mistakes.length > 0 ? (
+        <Card style={{ marginBottom: 14 }}>
+          <View testID="weak-card">
+            <View style={styles.rowBetween}>
+              <Text style={font.label}>弱點特訓</Text>
+              <Text style={styles.weakTotal}>共 {state.mistakes.length} 題錯題</Text>
+            </View>
+            {weak.length > 0 ? (
+              <>
+                <Text style={styles.weakHead}>最常錯的文法課</Text>
+                {weak.slice(0, 3).map((w) => {
+                  const i = GRAMMAR.findIndex((g) => g.id === w.lessonId);
+                  return (
+                    <View key={w.lessonId} style={styles.weakRow}>
+                      <Text style={styles.weakLesson} numberOfLines={1}>
+                        第 {i + 1} 課・{GRAMMAR[i]?.titleZh.split('（')[0]}
+                      </Text>
+                      <Text style={styles.weakCount}>{w.count} 題</Text>
+                    </View>
+                  );
+                })}
+                <Button
+                  label="針對弱點開刷"
+                  icon="flash-outline"
+                  tone="dark"
+                  onPress={() => {
+                    stopSpeaking();
+                    navigate('grammar', { grammarDrill: 'weak' });
+                  }}
+                  testID="weak-drill"
+                  style={{ marginTop: 12 }}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={styles.weakNote}>這些錯題還沒對到特定文法課，先把它們重測一輪</Text>
+                <Button label="針對弱點開刷" icon="flash-outline" tone="dark" onPress={() => {
+                  setFilter('all');
+                  stopSpeaking();
+                  setRetest([...state.mistakes]);
+                  setRIndex(0);
+                  setRAnswers({});
+                }} testID="weak-drill" style={{ marginTop: 12 }} />
+              </>
+            )}
+          </View>
+        </Card>
+      ) : null}
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow} style={{ marginBottom: 14, flexGrow: 0 }}>
+        {(['all', ...ORDER] as Filter[])
+          .filter((k) => k === 'all' || counts[k] > 0 || filter === k)
+          .map((k) => (
+            <Pill
+              key={k}
+              label={`${k === 'all' ? '全部' : SHORT[k as MistakePart]} ${counts[k]}`}
+              active={filter === k}
+              onPress={() => {
+                stopSpeaking();
+                setFilter(k);
+              }}
+            />
+          ))}
+      </ScrollView>
 
       {filtered.length === 0 ? (
         <Card style={{ alignItems: 'center', paddingVertical: 40 }}>
@@ -190,6 +248,15 @@ function isCorrect(m: Mistake, choice: string): boolean {
   if (m.part === 'vw') return choice === m.qid;
   if (m.part === 'p2') return P2_MAP.get(m.qid)?.answer === choice;
   if (m.part === 'p5') return P5_MAP.get(m.qid)?.answer === choice;
+  if (m.part === 'gd') return choice === 'ok';
+  if (m.part === 'p6') {
+    const f = P6_Q_MAP.get(m.qid);
+    return !!f && KEYS[f.blank.answer] === choice;
+  }
+  if (m.part === 'p3') {
+    const f = DIALOGUE_Q_MAP.get(m.qid);
+    return !!f && KEYS[f.question.answer] === choice;
+  }
   return P7_Q_MAP.get(m.qid)?.question.answer === choice;
 }
 
@@ -210,6 +277,51 @@ function RetestCard({
   if (m.part === 'p5') {
     const q = P5_MAP.get(m.qid);
     return q ? <Part5Card q={q} selected={selected} onSelect={onSelect} header="錯題重測｜Part 5" /> : null;
+  }
+  if (m.part === 'gd') {
+    const d = DRILL_MAP.get(m.qid);
+    if (!d) return null;
+    return (
+      <Card>
+        <Text style={[font.label, { marginBottom: 12 }]}>錯題重測｜文法{DRILL_KIND_LABEL[d.kind]}</Text>
+        <DrillCard drill={d} onAnswered={(ok) => onSelect(ok ? 'ok' : 'x')} />
+      </Card>
+    );
+  }
+  if (m.part === 'p6') {
+    const f = P6_Q_MAP.get(m.qid);
+    if (!f) return null;
+    const pickIdx = selected ? KEYS.indexOf(selected) : undefined;
+    return (
+      <Card>
+        <Text style={[font.label, { marginBottom: 10 }]}>錯題重測｜Part 6・第 {f.blank.n} 格</Text>
+        <Part6Text passage={f.passage} active={f.blank.n} picks={pickIdx !== undefined ? { [f.blank.n]: pickIdx } : {}} />
+        <View style={{ height: 14 }} />
+        <ChoiceList choices={f.blank.options.map((o, i) => ({ key: KEYS[i], text: o }))} selected={selected} answer={KEYS[f.blank.answer]} onSelect={onSelect} />
+        {selected ? <ExplainBox>{f.blank.explain}</ExplainBox> : null}
+      </Card>
+    );
+  }
+  if (m.part === 'p3') {
+    const f = DIALOGUE_Q_MAP.get(m.qid);
+    if (!f) return null;
+    return (
+      <Card>
+        <Text style={[font.label, { marginBottom: 10 }]}>錯題重測｜Part {f.dialogue.part}・{f.dialogue.title}</Text>
+        <DialoguePlayer dialogue={f.dialogue} />
+        <Text style={[styles.itemTitle, { marginTop: 14 }]}>{f.question.q}</Text>
+        <Text style={[font.sub, { marginBottom: 10 }]}>{f.question.qZh}</Text>
+        <ChoiceList choices={f.question.options.map((o, i) => ({ key: KEYS[i], text: o }))} selected={selected} answer={KEYS[f.question.answer]} onSelect={onSelect} />
+        {selected ? (
+          <>
+            <ExplainBox>{f.question.explain}</ExplainBox>
+            <Collapsible label="看逐字稿與中文" openLabel="收起逐字稿">
+              <DialogueScript dialogue={f.dialogue} />
+            </Collapsible>
+          </>
+        ) : null}
+      </Card>
+    );
   }
   const found = P7_Q_MAP.get(m.qid);
   if (!found) return null;
@@ -330,6 +442,73 @@ function MistakeItem({
         <Part5Explain q={q} />
       </>
     );
+  } else if (m.part === 'gd') {
+    const d = DRILL_MAP.get(m.qid);
+    if (!d) return null;
+    const li = GRAMMAR.findIndex((g) => g.id === d.lessonId);
+    title = drillSentence(d);
+    sub = `第 ${li + 1} 課・${DRILL_KIND_LABEL[d.kind]}`;
+    body = (
+      <>
+        <AudioPair text={drillSentence(d)} />
+        {d.kind === 'spot_error' ? (
+          <Text style={[styles.answerLine, { marginTop: 8 }]}>
+            {d.segments[d.wrong]} → {d.fix}
+          </Text>
+        ) : null}
+        <Text style={[styles.optLine, { marginTop: 6 }]}>{d.zh}</Text>
+        <ExplainBox title="記住這句">{d.tip}</ExplainBox>
+      </>
+    );
+  } else if (m.part === 'p6') {
+    const f = P6_Q_MAP.get(m.qid);
+    if (!f) return null;
+    const { passage, blank } = f;
+    title = `${passage.title}・第 ${blank.n} 格`;
+    sub = `${passage.kind}｜Part 6`;
+    body = (
+      <>
+        <Text style={styles.answerLine}>
+          正確答案：({KEYS[blank.answer]}) {blank.options[blank.answer]}
+        </Text>
+        {blank.options.map((o, i) => (
+          <Text key={i} style={[styles.optLine, i === blank.answer && styles.optCorrect]}>
+            ({KEYS[i]}) {o}
+          </Text>
+        ))}
+        <ExplainBox>{blank.explain}</ExplainBox>
+        <View style={styles.passage}>
+          <Part6Text passage={passage} active={blank.n} picks={{ [blank.n]: blank.answer }} />
+          <View style={styles.sep} />
+          <Text style={styles.passageText}>{passage.zh}</Text>
+        </View>
+      </>
+    );
+  } else if (m.part === 'p3') {
+    const f = DIALOGUE_Q_MAP.get(m.qid);
+    if (!f) return null;
+    const { dialogue, question: q } = f;
+    title = q.q;
+    sub = `Part ${dialogue.part}｜${dialogue.title}`;
+    body = (
+      <>
+        <Text style={styles.answerLine}>
+          正確答案：({KEYS[q.answer]}) {q.options[q.answer]}
+        </Text>
+        {q.options.map((o, i) => (
+          <Text key={i} style={[styles.optLine, i === q.answer && styles.optCorrect]}>
+            ({KEYS[i]}) {o}
+          </Text>
+        ))}
+        <ExplainBox>{q.explain}</ExplainBox>
+        <View style={{ marginTop: 10 }}>
+          <DialoguePlayer dialogue={dialogue} />
+        </View>
+        <View style={styles.passage}>
+          <DialogueScript dialogue={dialogue} />
+        </View>
+      </>
+    );
   } else {
     const found = P7_Q_MAP.get(m.qid);
     if (!found) return null;
@@ -397,4 +576,11 @@ const styles = StyleSheet.create({
   passageText: { fontSize: 14.5, lineHeight: 22, color: colors.text },
   wordBig: { fontSize: 28, fontWeight: '700', color: colors.text, flexShrink: 1 },
   sep: { height: 1, backgroundColor: colors.border, marginVertical: 10 },
+  filterRow: { gap: 8, paddingRight: 8 },
+  weakTotal: { fontSize: 13, color: colors.textSub, fontWeight: '600' },
+  weakHead: { fontSize: 13, color: colors.textMuted, marginTop: 12, marginBottom: 4 },
+  weakRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 7, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
+  weakLesson: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
+  weakCount: { fontSize: 14, fontWeight: '700', color: colors.dangerDark, fontVariant: ['tabular-nums'] },
+  weakNote: { fontSize: 14, lineHeight: 21, color: colors.textSub, marginTop: 8 },
 });

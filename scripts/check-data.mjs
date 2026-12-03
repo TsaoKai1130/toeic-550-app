@@ -2,7 +2,11 @@
 import { VOCAB, CATEGORIES } from '../src/data/vocab.ts';
 import { PHRASES } from '../src/data/phrases.ts';
 import { PART2 } from '../src/data/part2.ts';
-import { PART5, PART5_TOPIC_LABEL } from '../src/data/part5.ts';
+import { PART5 as PART5_BASE, PART5_TOPIC_LABEL } from '../src/data/part5.ts';
+import { PART5_EXTRA } from '../src/data/readingExtra.ts';
+import { GRAMMAR_DRILLS, drillSentence, shuffledTiles } from '../src/data/grammarDrills.ts';
+import { PART6 } from '../src/data/part6.ts';
+import { DIALOGUES } from '../src/data/listeningDialogues.ts';
 import { PART7 } from '../src/data/part7.ts';
 import { GRAMMAR } from '../src/data/grammar.ts';
 import { PATTERNS, fillEn, fillZh } from '../src/data/patterns.ts';
@@ -15,6 +19,8 @@ import { readFileSync, statSync, existsSync } from 'node:fs';
 import { SPEAKING } from '../src/data/speaking.ts';
 import { WRITING } from '../src/data/writing.ts';
 
+// 與 src/data/reading.ts 的 PART5_ALL 相同
+const PART5 = [...PART5_BASE, ...PART5_EXTRA];
 const errors = [];
 const err = (m) => errors.push(m);
 const dups = (ids, label) => {
@@ -100,7 +106,9 @@ for (const q of PART5) {
   if (q.explanationEn.split(/[.!?](\s|$)/).filter((x) => x && x.trim()).length > 4) err(`${q.id} explanationEn 太長，請保持 2–3 句`);
   jargonIn(q.id, 'explanation', q.explanation);
 }
-expect('550 Part 5', lv550(PART5).length, 30);
+atLeast('550 Part 5', lv550(PART5).length, 30);
+atLeast('Part 5 總題數', PART5.length, 200);
+dups(PART5.map((q) => q.stem.toLowerCase()), 'part5 題幹');
 
 dups(PART7.map((p) => p.id), 'part7 passage');
 const p7q = PART7.flatMap((p) => p.questions);
@@ -393,12 +401,85 @@ const grammarImgCount = checkImages('文法插畫', 'grammarImages.ts', 'grammar
   }
 }
 
+// ---------- 文法刷題營（200 題：20 課 × 10） ----------
+dups(GRAMMAR_DRILLS.map((d) => d.id), 'grammarDrills');
+expect('文法刷題總數', GRAMMAR_DRILLS.length, 200);
+for (const g of GRAMMAR) {
+  const list = GRAMMAR_DRILLS.filter((d) => d.lessonId === g.id);
+  expect(`${g.id} 刷題數`, list.length, 10);
+  for (const k of ['choice', 'spot_error', 'build']) if (!list.some((d) => d.kind === k)) err(`${g.id} 缺少題型 ${k}`);
+}
+for (const d of GRAMMAR_DRILLS) {
+  if (!lessonIds.has(d.lessonId)) err(`${d.id} lessonId 不存在`);
+  if (!nonEmpty(d.zh) || !nonEmpty(d.tip)) err(`${d.id} 缺少 zh/tip`);
+  maxLen(d.id, 'tip', d.tip, 35);
+  jargonIn(d.id, 'tip', d.tip);
+  jargonIn(d.id, 'zh', d.zh);
+  if (d.kind === 'choice') {
+    if (!d.stem.includes('_____')) err(`${d.id} 題幹沒有空格`);
+    if (d.options.length !== 4 || new Set(d.options).size !== 4) err(`${d.id} 選項要 4 個且不重複`);
+    if (!(d.answer >= 0 && d.answer < 4)) err(`${d.id} answer 超出範圍`);
+  } else if (d.kind === 'spot_error') {
+    if (d.segments.length !== 4) err(`${d.id} 要剛好 4 段`);
+    if (!(d.wrong >= 0 && d.wrong < 4)) err(`${d.id} wrong 超出範圍`);
+    if (!nonEmpty(d.fix) || d.fix === d.segments[d.wrong]) err(`${d.id} fix 無效`);
+  } else if (d.kind === 'build') {
+    if (d.tiles.length < 4 || d.tiles.length > 6) err(`${d.id} 詞塊要 4–6 個（目前 ${d.tiles.length}）`);
+    const order = shuffledTiles(d);
+    if (order.length !== d.tiles.length || new Set(order).size !== d.tiles.length) err(`${d.id} 洗牌結果錯誤`);
+    if (order.every((x, i) => x === i)) err(`${d.id} 洗牌後還是原順序`);
+  } else err(`${d.id} 題型錯誤`);
+  if (!nonEmpty(drillSentence(d))) err(`${d.id} 句子是空的`);
+}
+const drillAns = GRAMMAR_DRILLS.filter((d) => d.kind === 'choice').map((d) => d.answer);
+
+// ---------- Part 6（10 篇 × 4 格） ----------
+dups(PART6.map((p) => p.id), 'part6');
+expect('Part 6 篇數', PART6.length, 10);
+const p6b = PART6.flatMap((p) => p.blanks);
+dups(p6b.map((b) => b.id), 'part6 blank');
+for (const p of PART6) {
+  checkLevel(p.id, p.level);
+  for (const f of ['kind', 'title', 'text', 'zh']) if (!nonEmpty(p[f])) err(`${p.id} 缺少 ${f}`);
+  expect(`${p.id} 空格數`, p.blanks.length, 4);
+  for (let n = 1; n <= 4; n++) if (p.text.split(`[${n}]`).length !== 2) err(`${p.id} 文章要剛好一個 [${n}]`);
+  if (/\[[05-9]\]/.test(p.text)) err(`${p.id} 有多餘的空格記號`);
+  for (const b of p.blanks) {
+    if (b.options.length !== 4 || new Set(b.options).size !== 4) err(`${b.id} 選項要 4 個且不重複`);
+    if (!(b.answer >= 0 && b.answer < 4)) err(`${b.id} answer 超出範圍`);
+    if (!nonEmpty(b.explain)) err(`${b.id} 缺少解析`);
+    jargonIn(b.id, 'explain', b.explain);
+  }
+}
+
+// ---------- Part 3/4 情境短對話（12 組／30 題） ----------
+dups(DIALOGUES.map((d) => d.id), 'dialogues');
+expect('短對話組數', DIALOGUES.length, 12);
+const dq = DIALOGUES.flatMap((d) => d.questions);
+expect('短對話題數', dq.length, 30);
+dups(dq.map((q) => q.id), 'dialogue question');
+for (const d of DIALOGUES) {
+  checkLevel(d.id, d.level);
+  if (d.lines.length < (d.part === 3 ? 3 : 1)) err(`${d.id} 句子太少`);
+  if (d.part === 3 && !(d.lines.some((l) => l.s === 'A') && d.lines.some((l) => l.s === 'B'))) err(`${d.id} Part 3 要有兩位說話者`);
+  for (const l of d.lines) if (!nonEmpty(l.en) || !nonEmpty(l.zh) || !['A', 'B'].includes(l.s)) err(`${d.id} 句子格式錯誤`);
+  for (const q of d.questions) {
+    if (q.options.length !== 4 || new Set(q.options).size !== 4) err(`${q.id} 選項要 4 個且不重複`);
+    if (!(q.answer >= 0 && q.answer < 4)) err(`${q.id} answer 超出範圍`);
+    if (!nonEmpty(q.q) || !nonEmpty(q.qZh) || !nonEmpty(q.explain)) err(`${q.id} 缺少欄位`);
+    jargonIn(q.id, 'explain', q.explain);
+  }
+}
+
 const dist = (arr) => arr.reduce((m, a) => ((m[a] = (m[a] ?? 0) + 1), m), {});
 console.log('單字：', VOCAB.length, '等級', byLevel(VOCAB));
 console.log('片語：', PHRASES.length, '等級', byLevel(PHRASES));
 console.log('Part 2：', PART2.length, '題', byLevel(PART2), '答案', dist(PART2.map((q) => q.answer)));
 console.log('Part 5：', PART5.length, '題', byLevel(PART5), '答案', dist(PART5.map((q) => q.answer)));
 console.log('Part 7：', PART7.length, '篇', p7q.length, '題', byLevel(PART7), '答案', dist(p7q.map((q) => q.answer)));
+console.log('文法刷題：', GRAMMAR_DRILLS.length, '題', dist(GRAMMAR_DRILLS.map((d) => d.kind)), '四選一答案', dist(drillAns));
+console.log('Part 6：', PART6.length, '篇', p6b.length, '格', byLevel(PART6), '答案', dist(p6b.map((b) => b.answer)));
+console.log('Part 3/4：', DIALOGUES.length, '組', dq.length, '題', byLevel(DIALOGUES), '答案', dist(dq.map((q) => q.answer)));
 console.log('換字句型框：', PATTERNS.length, '｜speechDiff 單元測試通過');
 console.log('插畫：單字', vocabImgCount, '張＋文法', grammarImgCount, '張｜articleExtractor／vocabQuiz 單元測試通過');
 console.log('文法課：', GRAMMAR.length, '（每課 5 步驟；550×8／750×6／900×6）', '｜常見問答：', QA_BANK.length);
