@@ -7,14 +7,16 @@ import { GRAMMAR } from '../data/grammar';
 import { GRAMMAR_DRILLS, type ChoiceDrill } from '../data/grammarDrills';
 import { forLevel, type Level } from '../data/levels';
 import { DIALOGUES } from '../data/listeningDialogues';
-import { PART6, type Part6Passage } from '../data/part6';
+import { isInsertBlank, PART6, type Part6Passage } from '../data/part6';
+import { PART1 } from '../data/listeningPart1';
 import type { Part5Question } from '../data/part5';
 import { PART5_ALL } from '../data/reading';
+import { useContentRev } from '../contentSync';
 import { useStore, type MistakePart } from '../store';
 import { colors, font, radius } from '../theme';
 import { ChoiceList } from './ChoiceList';
 import { DialoguePlayer, DialogueScript, KEYS, Part6Text } from './PracticeCards';
-import { Part5Card } from './QuestionCards';
+import { Part1Card, Part5Card } from './QuestionCards';
 import { Button, Card, Collapsible, ExplainBox, IconBadge, LevelTag, ProgressBar, RichText, Tag } from './ui';
 
 const shuffle = <T,>(a: T[]): T[] => {
@@ -30,7 +32,8 @@ const shuffle = <T,>(a: T[]): T[] => {
 
 export function P5Endless({ mode }: { mode: 'random' | 'unsolved' }) {
   const { state, recordAnswer } = useStore();
-  const pool = useMemo(() => forLevel(PART5_ALL, state.level), [state.level]);
+  const rev = useContentRev();
+  const pool = useMemo(() => forLevel(PART5_ALL, state.level), [state.level, rev]);
   // 只刷未答對：開始時把「還沒答對過」的題目拍下來，依序做完
   const [list, setList] = useState<Part5Question[]>(() => (mode === 'unsolved' ? pool.filter((q) => !state.solved[`p5:${q.id}`]) : []));
   const [cur, setCur] = useState<Part5Question | null>(() => (mode === 'random' ? pool[Math.floor(Math.random() * pool.length)] : list[0] ?? null));
@@ -95,7 +98,8 @@ export function P5Endless({ mode }: { mode: 'random' | 'unsolved' }) {
 
 export function Part6Panel() {
   const { state, recordAnswer, setProgress } = useStore();
-  const passages = useMemo(() => forLevel(PART6, state.level), [state.level]);
+  const rev = useContentRev();
+  const passages = useMemo(() => forLevel(PART6, state.level), [state.level, rev]);
   const key = `p6@${state.level}`;
   const index = Math.min(state.progress[key] ?? 0, passages.length);
   const passage = passages[index] as Part6Passage | undefined;
@@ -163,7 +167,10 @@ export function Part6Panel() {
       {!allDone || picked !== undefined ? (
         <Card>
           <View style={styles.progressRow}>
-            <Text style={font.label}>第 {active} 格</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={font.label}>第 {active} 格</Text>
+              {isInsertBlank(blank) ? <Tag label="整句插入" tone="blue" icon="return-down-forward-outline" /> : null}
+            </View>
             <View style={styles.dots}>
               {passage.blanks.map((b) => (
                 <View
@@ -210,11 +217,70 @@ export function Part6Panel() {
   );
 }
 
+// ============ Part 1：照片描述 ============
+
+export function Part1Panel() {
+  const { state, recordAnswer, setProgress } = useStore();
+  const rev = useContentRev();
+  const list = useMemo(() => forLevel(PART1, state.level), [state.level, rev]);
+  const key = `p1@${state.level}`;
+  const index = Math.min(state.progress[key] ?? 0, list.length);
+  const q = list[index];
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+
+  if (!q) {
+    return (
+      <Card style={{ alignItems: 'center', paddingVertical: 32 }}>
+        <Ionicons name="flag-outline" size={36} color={colors.textMuted} />
+        <Text style={[font.h2, { marginTop: 8 }]}>照片題全部做完了</Text>
+        <Button label="重新練習一輪" icon="refresh" onPress={() => { setAnswers({}); setProgress(key, 0); }} style={{ marginTop: 18 }} />
+      </Card>
+    );
+  }
+  const sel = answers[q.id] ?? null;
+  return (
+    <View>
+      <View style={styles.progressRow}>
+        <Text style={styles.partTitle}>Part 1 照片描述</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <LevelTag level={q.level} />
+          <Text style={styles.count}>
+            {index + 1} / {list.length} 題
+          </Text>
+        </View>
+      </View>
+      <View style={{ marginBottom: 14 }}>
+        <ProgressBar value={index / list.length} />
+      </View>
+      <Part1Card
+        key={q.id}
+        q={q}
+        selected={sel}
+        onSelect={(k) => {
+          if (answers[q.id] !== undefined) return;
+          setAnswers((a) => ({ ...a, [q.id]: k }));
+          recordAnswer('p1', q.id, k === q.answer);
+        }}
+      />
+      {sel !== null ? (
+        <Button label={index + 1 >= list.length ? '完成' : '下一張照片'} icon="arrow-forward" tone="dark" onPress={() => { stopSpeaking(); setProgress(key, index + 1); }} testID="p1-next" />
+      ) : null}
+      {index > 0 ? (
+        <Pressable onPress={() => { stopSpeaking(); setProgress(key, index - 1); }} style={styles.prev}>
+          <Ionicons name="chevron-back" size={16} color={colors.textSub} />
+          <Text style={styles.prevText}>上一張</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
 // ============ Part 3/4：情境短對話 ============
 
 export function DialoguePanel() {
   const { state, recordAnswer, setProgress } = useStore();
-  const list = useMemo(() => forLevel(DIALOGUES, state.level), [state.level]);
+  const rev = useContentRev();
+  const list = useMemo(() => forLevel(DIALOGUES, state.level), [state.level, rev]);
   const key = `p3@${state.level}`;
   const index = Math.min(state.progress[key] ?? 0, list.length);
   const d = list[index];
@@ -538,6 +604,7 @@ export function MockPanel() {
             第 {idx + 1} 題・{TYPE_LABEL[q.type]}
           </Text>
           {q.type === 'p6' ? <Tag label={`第 ${q.n} 格`} tone="blue" /> : null}
+          {q.type === 'p6' && q.passage && isInsertBlank(q.passage.blanks[(q.n ?? 1) - 1]) ? <Tag label="整句插入" tone="blue" /> : null}
         </View>
         {q.passage ? (
           <View style={styles.passageBox}>

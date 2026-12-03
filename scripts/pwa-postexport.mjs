@@ -9,6 +9,10 @@ const root = `${base}/`;
 const indexPath = join(dist, 'index.html');
 if (!existsSync(indexPath)) throw new Error(`找不到 ${indexPath}，請先執行 expo export --platform web`);
 
+// 線上題庫包（App 自動更新用）：Expo 會複製 public/，這裡再保險一次
+const packSrc = new URL('../public/content-pack.json', import.meta.url);
+if (existsSync(packSrc) && !existsSync(join(dist, 'content-pack.json'))) copyFileSync(packSrc, join(dist, 'content-pack.json'));
+
 for (const s of [192, 512]) copyFileSync(new URL(`../assets/pwa/icon-${s}.png`, import.meta.url), join(dist, `icon-${s}.png`));
 
 const manifest = {

@@ -26,9 +26,37 @@ export interface Part7Passage {
   /** 全文繁體中文翻譯 */
   zh: string;
   questions: Part7Question[];
+  /** 版面：chain 簡訊串／table 表格／double 雙篇；沒有就是一般文章 */
+  format?: 'chain' | 'table' | 'double';
+  /** 結構化內容（簡訊泡泡、表格、雙篇） */
+  docs?: Part7Doc[];
 }
 
-export const PART7: Part7Passage[] = [
+export interface ChatMsg {
+  time: string;
+  who: string;
+  text: string;
+}
+export interface TableData {
+  head: string[];
+  rows: string[][];
+  /** 表格下方的小字備註 */
+  note?: string;
+}
+export interface Part7Doc {
+  /** 例如「文章一」 */
+  label?: string;
+  kind: string;
+  title?: string;
+  /** 表格或簡訊前後的一般文字 */
+  text?: string;
+  messages?: ChatMsg[];
+  table?: TableData;
+  /** 表格後面的文字 */
+  after?: string;
+}
+
+const BASE: Part7Passage[] = [
   {
     id: "p7-1",
     level: 550,
@@ -376,3 +404,201 @@ export const PART7: Part7Passage[] = [
     ]
   }
 ];
+
+// ================= 第二批：12 組（簡訊串、表格帳單、雙篇交叉閱讀） =================
+// 題目：[英文題目, 中文, '正解|誘答|誘答|誘答', 解析, 關鍵字在哪裡找]；正解寫第一個，程式會輪流放到 A–D。
+type Q7 = [string, string, string, string, string];
+
+function docText(d: Part7Doc): string {
+  const parts: string[] = [];
+  if (d.label || d.title) parts.push([d.label, d.title].filter(Boolean).join('｜'));
+  if (d.text) parts.push(d.text);
+  if (d.messages) parts.push(d.messages.map((m) => `${m.who} (${m.time}): ${m.text}`).join('\n'));
+  if (d.table) parts.push([d.table.head.join(' | '), ...d.table.rows.map((r) => r.join(' | ')), d.table.note ?? ''].filter(Boolean).join('\n'));
+  if (d.after) parts.push(d.after);
+  return parts.join('\n\n');
+}
+
+const S = (id: string, level: Level, kind: string, title: string, format: Part7Passage['format'], docs: Part7Doc[], zh: string, qs: Q7[]): Part7Passage => ({
+  id,
+  level,
+  kind,
+  title,
+  format,
+  docs,
+  text: docs.map(docText).join('\n\n'),
+  zh,
+  questions: qs.map(([question, questionZh, opts, explanation, tip], i) => {
+    const list = opts.split('|');
+    const target = (Number(id.split('-')[1]) + i) % 4;
+    const others = list.slice(1);
+    others.splice(target, 0, list[0]);
+    const [A, B, C, D] = others;
+    return { id: `${id}-q${i + 1}`, question, questionZh, options: { A, B, C, D }, answer: 'ABCD'[target] as Letter4, explanation, tip };
+  }),
+});
+
+const EXTRA: Part7Passage[] = [
+  S('p7-9', 550, '簡訊串', '貨車鑰匙不見了', 'chain', [
+    { kind: '簡訊', messages: [
+      { time: '10:12 AM', who: 'Ken Ito', text: 'Hi Rosa, I\'m at the warehouse but I can\'t find the keys to delivery van 3.' },
+      { time: '10:14 AM', who: 'Rosa Mendes', text: 'Mark took that van to the airport this morning. The keys are probably with him.' },
+      { time: '10:15 AM', who: 'Ken Ito', text: 'Oh no. I have to deliver twenty boxes of printer paper to Lee Law Office by noon.' },
+      { time: '10:16 AM', who: 'Rosa Mendes', text: 'Use van 5. Its keys are in the top drawer of my desk.' },
+      { time: '10:17 AM', who: 'Ken Ito', text: 'Got it. Thanks! I\'ll text you when the delivery is done.' },
+    ] },
+  ], 'Ken：我在倉庫，但找不到 3 號貨車的鑰匙。Rosa：Mark 早上開那台去機場了，鑰匙大概在他身上。Ken：糟了，我中午前要送二十箱影印紙到李律師事務所。Rosa：開 5 號車，鑰匙在我桌子最上層抽屜。Ken：了解，謝謝！送完傳訊息給你。', [
+    ['What is Ken\'s problem?', 'Ken 遇到什麼問題？', 'He cannot find some keys.|His van has broken down.|He is lost on the way to the airport.|He has the wrong boxes.', '10:12 他說 can\'t find the keys', '看第一則訊息'],
+    ['What is suggested about Mark?', '關於 Mark 暗示了什麼？', 'He is using van 3.|He works at Lee Law Office.|He is Ken\'s manager.|He forgot to deliver some paper.', 'Mark took that van＝他開走了 3 號車', '10:14 Rosa 的訊息'],
+    ['At 10:17 AM, what does Ken mean when he writes, "Got it"?', '10:17 Ken 寫「Got it」是什麼意思？', 'He understands what to do.|He has found the missing keys.|He has received a package.|He has finished the delivery.', 'Got it 在這裡是「了解」，不是真的拿到東西', '看前一則：Rosa 告訴他鑰匙在哪'],
+  ]),
+  S('p7-10', 550, '價目表', 'Sunny Day Catering 外燴菜單', 'table', [
+    { kind: '價目表', title: 'Sunny Day Catering — Office Lunch Menu', text: 'Prices are per person. Minimum order: 10 people.', table: {
+      head: ['Set', 'Includes', 'Price'],
+      rows: [
+        ['Basic', 'Sandwich, fruit, water', '$9'],
+        ['Classic', 'Rice box, salad, juice', '$12'],
+        ['Deluxe', 'Pasta, salad, dessert, coffee', '$16'],
+        ['Vegetarian', 'Veggie wrap, soup, juice', '$11'],
+      ],
+      note: 'Free delivery for orders over $200. Please order at least 48 hours in advance.' } },
+  ], 'Sunny Day 外燴－辦公室午餐菜單：價格為每人，最少 10 人。Basic 三明治、水果、水 9 元；Classic 便當、沙拉、果汁 12 元；Deluxe 義大利麵、沙拉、甜點、咖啡 16 元；素食 捲餅、湯、果汁 11 元。滿 200 元免運，請至少提前 48 小時訂購。', [
+    ['Which set includes coffee?', '哪一個套餐有咖啡？', 'Deluxe|Basic|Classic|Vegetarian', '只有 Deluxe 寫了 coffee', '看 Includes 那一欄'],
+    ['How much would a Classic lunch for 20 people cost?', '20 人份的 Classic 午餐要多少錢？', '$240|$120|$200|$320', '12 元 × 20 人＝240 元', 'Price 欄＋最上面 per person'],
+    ['What is NOT mentioned about ordering?', '關於訂餐，下列何者「沒有」提到？', 'Payment must be made in cash.|Orders need at least 10 people.|Large orders get free delivery.|Orders must be placed two days early.', '人數下限、免運、提前 48 小時都有寫，只有付現沒提', 'NOT 題：逐一刪去有寫到的'],
+  ]),
+  S('p7-11', 550, '即時通訊', '團隊聊天：週五會議', 'chain', [
+    { kind: '群組訊息', messages: [
+      { time: '9:02 AM', who: 'Amy Cho', text: 'Team, the client call on Friday has moved from 2 P.M. to 10 A.M.' },
+      { time: '9:05 AM', who: 'Ben Wu', text: 'I have a dentist appointment at 10. Can someone else present the sales numbers?' },
+      { time: '9:06 AM', who: 'Lisa Park', text: 'I can do it. Ben, could you send me your slides tonight?' },
+      { time: '9:08 AM', who: 'Ben Wu', text: 'Sure thing. I\'ll add notes so they\'re easy to follow.' },
+      { time: '9:10 AM', who: 'Amy Cho', text: 'Thanks, both of you. I\'ll update the calendar invitation.' },
+    ] },
+  ], 'Amy：週五客戶電話會議從下午兩點改到早上十點。Ben：我十點要看牙醫，有人能幫我報業績數字嗎？Lisa：我可以，Ben 今晚把投影片寄給我好嗎？Ben：沒問題，我會加註解方便你看。Amy：謝謝兩位，我來更新行事曆邀請。', [
+    ['Why did Amy send the first message?', 'Amy 為什麼傳第一則訊息？', 'To announce a time change|To cancel a meeting|To introduce a client|To ask for sales numbers', 'moved from 2 P.M. to 10 A.M.', '第一則訊息'],
+    ['Who will most likely present the sales numbers?', '誰最可能報告業績數字？', 'Lisa Park|Ben Wu|Amy Cho|The client', 'Lisa 說 I can do it', '9:06 的訊息'],
+    ['At 9:08 AM, what does Ben mean when he writes, "Sure thing"?', '9:08 Ben 寫「Sure thing」是什麼意思？', 'He agrees to send the slides.|He is sure about the meeting time.|He will go to the meeting.|He has finished the slides.', 'Sure thing＝好啊，回應 Lisa 的請求', '看前一則 Lisa 請他寄投影片'],
+  ]),
+  S('p7-12', 750, '帳單', 'Brightline Office Supply 發票', 'table', [
+    { kind: '發票', title: 'INVOICE #BL-20931', text: 'Bill to: Harper & Grant Design, 5F, 88 Nanjing E. Rd., Taipei\nInvoice date: May 3', table: {
+      head: ['Item', 'Qty', 'Unit', 'Total'],
+      rows: [
+        ['A4 copy paper (box)', '12', '$28', '$336'],
+        ['Black toner', '3', '$65', '$195'],
+        ['Desk organizer', '6', '$14', '$84'],
+        ['Delivery', '1', '$0', '$0'],
+      ],
+      note: 'Subtotal $615 · Tax (5%) $30.75 · Amount due $645.75' },
+      after: 'Payment is due within 30 days. Accounts that remain outstanding after the due date will be charged a 2% late fee. Questions? Contact billing@brightline.com.' },
+  ], 'Brightline 辦公用品發票 #BL-20931：開給 Harper & Grant 設計（台北南京東路 88 號 5 樓），開立日 5 月 3 日。A4 影印紙 12 箱 336 元、黑色碳粉 3 個 195 元、桌上收納盒 6 個 84 元、運費 0 元。小計 615、稅 30.75、應付 645.75。30 天內付款，逾期未付將收 2% 滯納金。', [
+    ['What is the invoice for?', '這張發票是買什麼？', 'Office supplies|Design services|Furniture repair|A delivery truck', '紙、碳粉、收納盒都是辦公用品', '看 Item 欄'],
+    ['What is indicated about the delivery?', '關於運送，表格顯示什麼？', 'It was free of charge.|It cost $28.|It was late.|It was paid in cash.', 'Delivery 那列是 $0', 'Delivery 那一列'],
+    ['The word "outstanding" in the last paragraph is closest in meaning to', '最後一段的 outstanding 最接近哪個意思？', 'unpaid|excellent|noticeable|outside', '帳款 outstanding＝還沒付，不是「傑出」', '同義字題：看前後文「逾期」'],
+  ]),
+  S('p7-13', 750, '即時通訊', '客戶來訪安排', 'chain', [
+    { kind: '群組訊息', messages: [
+      { time: '1:30 PM', who: 'Nadia Hassan', text: 'Reminder: the buyers from Melbourne arrive tomorrow at 9. Is everything set?' },
+      { time: '1:32 PM', who: 'Tom Reyes', text: 'The factory tour is confirmed. Safety vests and helmets are ready.' },
+      { time: '1:33 PM', who: 'Grace Lin', text: 'Lunch is booked at Harbor Grill for 12:30, but they only had a table for six.' },
+      { time: '1:35 PM', who: 'Nadia Hassan', text: 'There are seven of us with the guests. Can you call them again?' },
+      { time: '1:41 PM', who: 'Grace Lin', text: 'Done. They moved us to the private room, so we\'ll fit eight.' },
+      { time: '1:42 PM', who: 'Tom Reyes', text: 'Great. I\'ll pick them up at their hotel at 8:30.' },
+    ] },
+  ], 'Nadia：提醒明天九點墨爾本的買家要來，都安排好了嗎？Tom：工廠參觀確認了，安全背心和安全帽都準備好。Grace：午餐訂了 12:30 的 Harbor Grill，但只有六人桌。Nadia：加上客人我們有七個，可以再打一次嗎？Grace：好了，他們改給我們包廂，可坐八人。Tom：太好了，我 8:30 去飯店接他們。', [
+    ['Who most likely are the people from Melbourne?', '墨爾本來的人最可能是誰？', 'Potential customers|New employees|Factory inspectors|Restaurant owners', 'buyers＝買家，來參觀工廠', '1:30 的訊息'],
+    ['What problem does Grace mention?', 'Grace 提到什麼問題？', 'A table was too small.|A restaurant was closed.|A tour was canceled.|Some helmets were missing.', 'only had a table for six，但有七人', '1:33 與 1:35 的訊息'],
+    ['At 1:41 PM, what does Grace mean when she writes, "Done"?', '1:41 Grace 寫「Done」是什麼意思？', 'She has called the restaurant.|She has finished lunch.|She has booked a hotel.|She has picked up the guests.', '回應 Nadia「再打一次」的請求', '看前一則訊息'],
+    ['What will Tom do tomorrow morning?', 'Tom 明天早上會做什麼？', 'Go to a hotel|Prepare safety vests|Call Harbor Grill|Fly to Melbourne', 'I\'ll pick them up at their hotel at 8:30', '最後一則訊息'],
+  ]),
+  S('p7-14', 750, '行程表', 'Asia Food Expo 議程', 'table', [
+    { kind: '議程', title: 'Asia Food Expo — Day 2 (Saturday)', table: {
+      head: ['Time', 'Session', 'Room'],
+      rows: [
+        ['9:30', 'Keynote: The Future of Plant-Based Food', 'Hall A'],
+        ['11:00', 'Packaging That Sells', 'Room 201'],
+        ['13:30', 'Export Rules for Southeast Asia', 'Room 305'],
+        ['15:00', 'Panel: Running a Family Restaurant', 'Hall A'],
+      ],
+      note: '* The 13:30 session is limited to 40 people. Sign up at the information desk.' } },
+  ], '亞洲食品展第二天（週六）：9:30 主題演講「植物性食品的未來」A 廳；11:00「會賣的包裝」201 室；13:30「東南亞出口規定」305 室；15:00 座談「經營家庭餐廳」A 廳。13:30 場限 40 人，請到服務台報名。', [
+    ['Where will the keynote speech be held?', '主題演講在哪裡？', 'Hall A|Room 201|Room 305|At the information desk', '9:30 Keynote 在 Hall A', '看 Session 欄找 Keynote'],
+    ['Which session requires registration?', '哪一場需要報名？', 'Export Rules for Southeast Asia|Packaging That Sells|The keynote speech|The panel discussion', '備註說 13:30 那場要報名', '表格下方的小字'],
+    ['What is suggested about the panel discussion?', '關於座談，暗示了什麼？', 'It is the last session of the day.|It is limited to 40 people.|It takes place in Room 305.|It starts in the morning.', '15:00 是表上最後一場', '比較 Time 欄的順序'],
+  ]),
+  S('p7-15', 750, '雙篇閱讀', '健身房廣告＋會員來信', 'double', [
+    { label: '文章一', kind: '廣告', title: 'PowerFit Gym — Summer Special', text: 'Join PowerFit in June and pay no joining fee!\n\nMonthly plans:\n• Standard — $35 (gym access 6 A.M.–10 P.M.)\n• Plus — $50 (24-hour access + group classes)\n• Premium — $70 (Plus benefits + 2 personal training sessions per month)\n\nAll members get a free towel service. Offer ends June 30.' },
+    { label: '文章二', kind: '電子郵件', title: 'To: info@powerfit.com', text: 'Hello,\n\nI joined PowerFit on June 12 and chose the plan with group classes and 24-hour access. However, my first bill shows a $50 joining fee in addition to my monthly fee. I believe this was a mistake, since I signed up during your summer special. Could you please correct my bill?\n\nAlso, I often work late, so I was glad to see that I can use the gym after midnight.\n\nThank you,\nDaniel Ortiz' },
+  ], '文章一：PowerFit 六月入會免入會費。月費方案：Standard 35 元（早 6 到晚 10）；Plus 50 元（24 小時＋團體課）；Premium 70 元（Plus 內容＋每月 2 堂私人教練）。所有會員免費毛巾服務，優惠到 6 月 30 日。\n文章二：Daniel 6 月 12 日入會，選了有團體課和 24 小時的方案，但帳單多了 50 元入會費。他認為搞錯了，因為他是在夏季優惠期間報名的，請對方更正。他常加班，很高興半夜也能用健身房。', [
+    ['What is the purpose of the advertisement?', '廣告的目的是什麼？', 'To promote a limited-time offer|To announce a new location|To hire fitness trainers|To explain new opening hours', 'Summer Special：六月免入會費', '文章一的標題與第一行'],
+    ['Which plan did Mr. Ortiz most likely choose?', 'Ortiz 先生最可能選了哪個方案？', 'Plus|Standard|Premium|A yearly plan', '有團體課＋24 小時＝Plus（交叉比對兩篇）', '文章二描述＋文章一方案表'],
+    ['Why is Mr. Ortiz writing?', 'Ortiz 先生為什麼寫信？', 'He was charged a fee by mistake.|He wants to cancel his membership.|He lost his towel.|He wants to change his plan.', '帳單多收入會費，請求更正', '文章二第一段'],
+    ['What can be concluded about Mr. Ortiz\'s claim?', '關於 Ortiz 先生的要求，可以推論什麼？', 'It is reasonable because he joined in June.|It is wrong because the offer ended in May.|It is wrong because Plus costs $70.|It cannot be checked.', '6/12 入會，在 6/30 前，應該免入會費', '交叉：文章一 Offer ends June 30'],
+    ['What does Mr. Ortiz mention about his work?', 'Ortiz 先生提到他的工作怎樣？', 'He often works late.|He works at a gym.|He travels for work.|He works from home.', 'I often work late', '文章二最後一段'],
+  ]),
+  S('p7-16', 900, '雙篇閱讀', '出貨單＋客戶投訴信', 'double', [
+    { label: '文章一', kind: '出貨單', title: 'Delta Lighting — Packing List #DL-5520', text: 'Ship to: Verde Café, 12 Park Lane, Taichung\nShip date: October 14 · Carrier: SwiftExpress', table: {
+      head: ['Item', 'Code', 'Qty'],
+      rows: [
+        ['Pendant lamp, brass', 'PL-08', '6'],
+        ['Wall light, white', 'WL-21', '10'],
+        ['LED bulb, warm', 'LB-03', '20'],
+      ],
+      note: 'Damaged items must be reported within 5 days of delivery.' } },
+    { label: '文章二', kind: '電子郵件', title: 'To: support@deltalighting.com', text: 'Dear Delta Lighting,\n\nOur order arrived on October 16. Unfortunately, two of the brass pendant lamps had cracked glass, and we received only eight of the white wall lights instead of the number on the packing list. We are opening our second branch on October 25, so we need the correct items before then.\n\nI have attached photos of the damage. Please let me know how you plan to resolve this.\n\nRegards,\nIvy Chang, Owner, Verde Café' },
+  ], '文章一：Delta 燈具裝箱單，寄到台中 Verde 咖啡館，10 月 14 日出貨，SwiftExpress 承運：黃銅吊燈 6、白色壁燈 10、暖光 LED 燈泡 20。損壞須在送達後 5 天內回報。\n文章二：10 月 16 日到貨，兩盞黃銅吊燈玻璃破裂，白色壁燈只收到 8 盞。10 月 25 日要開第二家分店，需在那之前收到正確商品。附上損壞照片，請告知處理方式。', [
+    ['When did the order arrive?', '貨什麼時候到？', 'October 16|October 14|October 25|October 5', '文章二開頭：arrived on October 16', '文章二第一句'],
+    ['Which item was damaged?', '哪一項商品損壞？', 'PL-08|WL-21|LB-03|None of the items', 'brass pendant lamps＝PL-08（交叉比對代碼）', '文章二描述＋文章一 Code 欄'],
+    ['How many wall lights are missing?', '少了幾盞壁燈？', 'Two|Eight|Ten|Six', '應有 10 盞，只收到 8 盞，少 2 盞', '交叉：文章一 Qty 10 vs 文章二 eight'],
+    ['What is suggested about Ms. Chang\'s report?', '關於張小姐的回報，暗示了什麼？', 'It was made within the required time.|It was sent too late.|It was sent to the wrong company.|It did not include any evidence.', '16 日到貨後很快就寫信，在 5 天期限內；也有附照片', '交叉：文章一備註 within 5 days'],
+    ['Why does Ms. Chang need the items soon?', '張小姐為什麼急著要商品？', 'She is opening a new location.|She is moving her home.|Her café is being inspected.|She is holding a sale.', 'opening our second branch on October 25', '文章二第一段最後一句'],
+  ]),
+  S('p7-17', 900, '即時通訊', '工程延誤討論', 'chain', [
+    { kind: '群組訊息', messages: [
+      { time: '4:05 PM', who: 'Victor Han', text: 'Bad news: the glass panels for the lobby won\'t arrive until the 22nd.' },
+      { time: '4:07 PM', who: 'Paula Diaz', text: 'That\'s after the inspection on the 20th. Can we ask the inspector to come later?' },
+      { time: '4:09 PM', who: 'Victor Han', text: 'I tried. Her next opening isn\'t until the 3rd of next month.' },
+      { time: '4:10 PM', who: 'Sam Okoye', text: 'The inspection only covers floors 2 to 10 this time, right? The lobby is a separate check.' },
+      { time: '4:12 PM', who: 'Paula Diaz', text: 'Good point. Let me look at the permit.' },
+      { time: '4:18 PM', who: 'Paula Diaz', text: 'Sam\'s right. We\'re fine for the 20th.' },
+    ] },
+  ], 'Victor：壞消息，大廳的玻璃板 22 日才會到。Paula：那在 20 日檢查之後，能請檢查員晚點來嗎？Victor：我試過了，她下一個空檔是下個月 3 日。Sam：這次檢查只包含 2 到 10 樓吧？大廳是另外檢查。Paula：說得好，我查一下許可文件。Paula：Sam 說得對，20 日沒問題。', [
+    ['What problem does Victor report?', 'Victor 回報什麼問題？', 'Some materials will arrive late.|An inspector is sick.|A permit was lost.|The lobby was damaged.', 'glass panels…won\'t arrive until the 22nd', '第一則訊息'],
+    ['At 4:12 PM, what does Ms. Diaz mean when she writes, "Good point"?', '4:12 Diaz 小姐寫「Good point」是什麼意思？', 'Mr. Okoye may have solved the problem.|She disagrees with Mr. Okoye.|She wants to cancel the inspection.|The inspector will come on the 3rd.', 'Sam 指出大廳不在這次檢查範圍，可能就沒問題了', '看前一則 Sam 的訊息'],
+    ['What will most likely happen on the 20th?', '20 日最可能發生什麼事？', 'An inspection of the upper floors will take place.|The glass panels will be installed.|The building will open to the public.|The inspector will reschedule.', '最後確認 We\'re fine for the 20th，檢查照常', '最後兩則訊息'],
+  ]),
+  S('p7-18', 900, '費率表', 'SwiftExpress 國際運費', 'table', [
+    { kind: '費率表', title: 'SwiftExpress International Rates (per package)', table: {
+      head: ['Weight', 'Economy (7–10 days)', 'Priority (2–4 days)'],
+      rows: [
+        ['Up to 1 kg', '$18', '$32'],
+        ['1–5 kg', '$40', '$71'],
+        ['5–10 kg', '$66', '$118'],
+      ],
+      note: 'Packages over 10 kg must be booked by phone. Priority rates include insurance up to $500; Economy insurance costs an extra $6.' },
+      after: 'Business customers who ship more than 50 packages a month qualify for a 15% discount. Contact our account team to apply.' },
+  ], 'SwiftExpress 國際運費（每件）：1 公斤以下 經濟 18／優先 32；1–5 公斤 40／71；5–10 公斤 66／118。超過 10 公斤要電話預約；優先件含 500 元內保險，經濟件保險另加 6 元。每月寄超過 50 件的企業客戶可享 85 折，請聯絡客戶團隊申請。', [
+    ['How much would it cost to send a 3 kg package by Priority?', '3 公斤包裹寄優先件要多少？', '$71|$40|$32|$118', '1–5 kg 那列的 Priority 是 $71', '先找重量列，再找欄'],
+    ['What is indicated about Economy shipping?', '關於經濟件，表上說明了什麼？', 'Insurance is not included in the price.|It takes two to four days.|It is not available for packages under 1 kg.|It must be booked by phone.', 'Economy insurance costs an extra $6＝不含保險', '表格下方備註'],
+    ['The word "qualify" in the last paragraph is closest in meaning to', '最後一段 qualify 最接近哪個意思？', 'are eligible|are trained|are measured|are tested', 'qualify for a discount＝有資格享折扣', '同義字題：看後面接 discount'],
+  ]),
+  S('p7-19', 900, '雙篇閱讀', '職缺公告＋應徵信', 'double', [
+    { label: '文章一', kind: '職缺公告', title: 'Lumen Hotels — Front Office Supervisor (Kaohsiung)', text: 'Responsibilities:\n• Supervise a team of 12 front desk staff\n• Handle guest complaints and special requests\n• Prepare weekly staff schedules\n\nRequirements:\n• At least 2 years of supervisory experience in a hotel\n• Fluent English; Japanese is a plus\n• Willing to work weekends and holidays\n\nApply by March 15 to careers@lumenhotels.com.' },
+    { label: '文章二', kind: '電子郵件', title: 'To: careers@lumenhotels.com', text: 'Dear Hiring Manager,\n\nI am writing to apply for the Front Office Supervisor position in Kaohsiung. For the past three years, I have led the evening reception team at the Seaview Inn in Tainan, where I manage eight staff members and create their monthly schedules. Before that, I spent a year in Osaka, where I became comfortable speaking Japanese with guests.\n\nMy family is moving to Kaohsiung in April, and I am available to start immediately after that. I have attached my résumé.\n\nSincerely,\nKelly Shih' },
+  ], '文章一：Lumen 飯店徵高雄櫃台主管：管理 12 名櫃台人員、處理客訴與特殊要求、排每週班表；需兩年以上飯店主管經驗、英文流利、會日文加分、可配合週末與假日；3 月 15 日前應徵。\n文章二：Kelly 應徵此職。過去三年在台南 Seaview Inn 帶領晚班櫃台，管理 8 人並排每月班表；之前在大阪待了一年，能用日文和客人溝通。家人四月搬到高雄，之後可立即上班，附上履歷。', [
+    ['What is NOT listed as a duty of the position?', '下列何者「不是」這個職位的工作？', 'Training new chefs|Handling guest complaints|Preparing schedules|Supervising front desk staff', '列出的工作沒有訓練廚師', 'NOT 題：逐條比對 Responsibilities'],
+    ['How many people does Ms. Shih currently supervise?', '施小姐目前管理幾個人？', 'Eight|Twelve|Three|Two', 'I manage eight staff members', '文章二第一段'],
+    ['Which requirement does Ms. Shih meet that is described as a plus?', '施小姐符合哪一項「加分條件」？', 'She can speak Japanese.|She can work weekends.|She lives in Kaohsiung.|She has a hotel degree.', '文章一說 Japanese is a plus；文章二說會講日文', '交叉比對兩篇'],
+    ['What is suggested about Ms. Shih\'s experience?', '關於施小姐的經歷，暗示了什麼？', 'It meets the minimum requirement.|It is mostly in restaurants.|It is shorter than required.|It is all in Osaka.', '三年主管經驗 ≥ 兩年要求', '交叉：2 years vs three years'],
+    ['When could Ms. Shih most likely begin working?', '施小姐最可能什麼時候開始上班？', 'In April|In March|Immediately|Next year', '家人四月搬來，之後可立刻上班', '文章二第二段'],
+  ]),
+  S('p7-20', 750, '公告', '大樓停車場整修', undefined, [
+    { kind: '公告', title: 'Notice to All Tenants — Parking Garage Renovation', text: 'The underground parking garage at Lotus Plaza will be renovated from May 6 to May 31. During this period, levels B1 and B2 will be closed. Level B3 will remain open, but spaces will be limited.\n\nTenants who usually park on B1 or B2 may use the City Hall parking lot across the street at a reduced rate of $5 per day by showing their Lotus Plaza access card. A free shuttle will also run between the Taipei Main Station bus stop and our main entrance every 15 minutes during morning and evening rush hours.\n\nWe will address any concerns promptly. Please contact the management office at extension 100.' },
+  ], 'Lotus 廣場地下停車場 5 月 6 日到 31 日整修，B1、B2 關閉，B3 照常開放但車位有限。平常停 B1、B2 的租戶，出示門禁卡可以每天 5 元優惠價停對面市政府停車場；早晚尖峰也有台北車站公車站到大門的免費接駁車，每 15 分鐘一班。有任何疑慮請洽管理室分機 100。', [
+    ['What is the purpose of the notice?', '這則公告的目的是什麼？', 'To explain parking changes during a renovation|To announce new office rules|To introduce a new shuttle company|To ask tenants to move offices', '停車場整修期間的停車安排', '第一段'],
+    ['What is NOT offered to tenants?', '下列何者「不是」提供給租戶的？', 'Free parking on level B3|Reduced rates at another lot|A free shuttle service|A contact for questions', 'B3 照常開放但沒說免費', 'NOT 題：逐一比對第二、三段'],
+    ['The word "address" in the last paragraph is closest in meaning to', '最後一段 address 最接近哪個意思？', 'deal with|write on|speak to|locate', 'address concerns＝處理疑慮', '同義字題：看後面接 concerns'],
+  ]),
+];
+
+export const PART7: Part7Passage[] = [...BASE, ...EXTRA];

@@ -1,13 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { speakSequence, stopSpeaking, type Speed } from '../audio';
 import type { Part2Question } from '../data/part2';
+import type { Part1Question } from '../data/listeningPart1';
+import { VOCAB_IMAGES } from '../data/vocabImages';
 import { GRAMMAR } from '../data/grammar';
 import { PART5_TOPIC_LABEL, type Part5Question } from '../data/part5';
 import { useNav } from '../nav';
-import type { Part7Passage, Part7Question } from '../data/part7';
+import type { Part7Doc, Part7Passage, Part7Question } from '../data/part7';
 import { colors, font, radius } from '../theme';
 import { ChoiceList, type Choice } from './ChoiceList';
 import { Button, Card, Collapsible, Divider, ExplainBox, IconBadge, RichText, SpeedToggle, Tag } from './ui';
@@ -48,6 +50,93 @@ export function ResultBanner({ correct, answer }: { correct: boolean; answer: st
         {!correct ? <Text style={styles.bannerSub}>已加入錯題本，之後可以重測</Text> : null}
       </View>
     </View>
+  );
+}
+
+// ---------------- Part 1 ----------------
+export function Part1Card({
+  q,
+  selected,
+  onSelect,
+  header,
+}: {
+  q: Part1Question;
+  selected: string | null;
+  onSelect: (choice: string) => void;
+  header?: string;
+}) {
+  const [speed, setSpeed] = useState<Speed>('normal');
+  const [playing, setPlaying] = useState(false);
+  const [peek, setPeek] = useState(false);
+  useEffect(() => () => stopSpeaking(), []);
+
+  const play = () => {
+    setPlaying(true);
+    speakSequence(
+      (['A', 'B', 'C', 'D'] as const).map((k) => `${k}. ${q.options[k]}`),
+      speed,
+      900,
+      () => setPlaying(false),
+    );
+  };
+  const stop = () => {
+    stopSpeaking();
+    setPlaying(false);
+  };
+  const answered = selected !== null;
+  const showText = peek || answered;
+  const choices: Choice[] = (['A', 'B', 'C', 'D'] as const).map((k) => ({ key: k, text: q.options[k], sub: q.optionsZh[k] }));
+
+  return (
+    <Card>
+      <View style={styles.headRow}>
+        <Tag label={header ?? 'Part 1 照片描述'} />
+        {answered ? <Tag label={q.scene} tone="blue" /> : null}
+      </View>
+      <Image source={VOCAB_IMAGES[q.image]} style={styles.photo} resizeMode="cover" accessibilityLabel="題目照片" testID="p1-photo" />
+      <View style={styles.p1Bar}>
+        <Pressable
+          onPress={playing ? stop : play}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? '停止播放' : '播放 A 到 D'}
+          testID="p1-play"
+          style={({ pressed }) => [styles.p1Play, playing && { backgroundColor: colors.danger }, pressed && { opacity: 0.85 }]}
+        >
+          <Ionicons name={playing ? 'stop' : 'play'} size={20} color="#fff" />
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.p1Title}>{playing ? '播放中…' : '播放 (A)–(D)'}</Text>
+          <Text style={font.sub}>選最符合照片的一句</Text>
+        </View>
+        <View style={styles.speedWrap}>
+          {(['slow', 'normal'] as Speed[]).map((sp) => (
+            <Pressable
+              key={sp}
+              onPress={() => setSpeed(sp)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: speed === sp }}
+              testID={`p1-speed-${sp}`}
+              style={[styles.speedBtn, speed === sp && styles.speedOn]}
+            >
+              <Text style={[styles.speedText, speed === sp && { color: '#fff' }]}>{sp === 'slow' ? '0.75x' : '1.0x'}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {!showText ? (
+        <Pressable onPress={() => setPeek(true)} style={styles.peek} accessibilityRole="button" testID="p1-peek">
+          <Ionicons name="eye-outline" size={16} color={colors.textSub} />
+          <Text style={styles.peekText}>顯示選項文字（先用耳朵聽更有效）</Text>
+        </Pressable>
+      ) : null}
+      <ChoiceList choices={choices} selected={selected} answer={q.answer} onSelect={onSelect} hideText={!showText} />
+      {answered ? (
+        <>
+          <ResultBanner correct={selected === q.answer} answer={q.answer} />
+          <ExplainBox title="解析">{q.explanation}</ExplainBox>
+        </>
+      ) : null}
+    </Card>
   );
 }
 
@@ -240,9 +329,17 @@ export function Part7Block({
           <Tag label={passage.kind} />
         </View>
         <Text style={[font.h2, { marginBottom: 12 }]}>{passage.title}</Text>
-        <View style={styles.passage}>
-          <Text style={styles.passageText}>{passage.text}</Text>
-        </View>
+        {passage.docs ? (
+          <View style={{ gap: 12 }}>
+            {passage.docs.map((d, i) => (
+              <DocView key={i} doc={d} />
+            ))}
+          </View>
+        ) : (
+          <View style={styles.passage}>
+            <Text style={styles.passageText}>{passage.text}</Text>
+          </View>
+        )}
         {allAnswered ? (
           <>
             <Pressable onPress={() => setShowZh((v) => !v)} style={[styles.peek, { marginTop: 12, marginBottom: 0 }]}>
@@ -283,7 +380,84 @@ export function Part7Block({
   );
 }
 
+/** Part 7 結構化文件：簡訊泡泡／表格／雙篇 */
+function DocView({ doc }: { doc: Part7Doc }) {
+  return (
+    <View style={styles.doc} testID={doc.label ? `p7-doc-${doc.label}` : undefined}>
+      {doc.label || doc.kind ? (
+        <View style={styles.docHead}>
+          {doc.label ? <Text style={styles.docLabel}>{doc.label}</Text> : null}
+          <Text style={styles.docKind}>{doc.kind}</Text>
+        </View>
+      ) : null}
+      {doc.title ? <Text style={styles.docTitle}>{doc.title}</Text> : null}
+      {doc.text ? <Text style={styles.passageText}>{doc.text}</Text> : null}
+      {doc.messages ? (
+        <View style={{ gap: 8 }}>
+          {doc.messages.map((m, i) => (
+            <View key={i} style={styles.bubbleWrap}>
+              <Text style={styles.bubbleMeta}>
+                {m.time} · {m.who}
+              </Text>
+              <View style={styles.bubble}>
+                <Text style={styles.bubbleText}>{m.text}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {doc.table ? (
+        <View style={[styles.table, doc.text ? { marginTop: 10 } : null]}>
+          <View style={[styles.tr, styles.th]}>
+            {doc.table.head.map((h, i) => (
+              <Text key={i} style={[styles.td, styles.thText, i === 0 && styles.tdFirst]}>
+                {h}
+              </Text>
+            ))}
+          </View>
+          {doc.table.rows.map((r, ri) => (
+            <View key={ri} style={[styles.tr, ri > 0 && styles.trLine]}>
+              {r.map((c, i) => (
+                <Text key={i} style={[styles.td, i === 0 && styles.tdFirst]}>
+                  {c}
+                </Text>
+              ))}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {doc.table?.note ? <Text style={styles.tableNote}>{doc.table.note}</Text> : null}
+      {doc.after ? <Text style={[styles.passageText, { marginTop: 10 }]}>{doc.after}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  photo: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, backgroundColor: colors.neutralTint },
+  p1Bar: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 12 },
+  p1Play: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+  p1Title: { fontSize: 15, fontWeight: '700', color: colors.text },
+  speedWrap: { flexDirection: 'row', backgroundColor: colors.slateSoft, borderRadius: 999, padding: 3 },
+  speedBtn: { paddingHorizontal: 9, height: 28, borderRadius: 14, justifyContent: 'center' },
+  speedOn: { backgroundColor: colors.ink },
+  speedText: { fontSize: 12.5, fontWeight: '700', color: colors.textSub },
+  doc: { backgroundColor: colors.neutralTint, borderRadius: 14, padding: 14 },
+  docHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  docLabel: { fontSize: 12, fontWeight: '700', color: '#fff', backgroundColor: colors.ink, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, overflow: 'hidden' },
+  docKind: { fontSize: 12.5, fontWeight: '600', color: colors.textMuted },
+  docTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 6 },
+  bubbleWrap: { alignItems: 'flex-start' },
+  bubbleMeta: { fontSize: 12, fontWeight: '600', color: colors.textMuted, marginBottom: 3 },
+  bubble: { backgroundColor: colors.card, borderRadius: 12, borderTopLeftRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 8, maxWidth: '100%' },
+  bubbleText: { fontSize: 15, lineHeight: 22, color: colors.text },
+  table: { backgroundColor: colors.card, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
+  tr: { flexDirection: 'row' },
+  trLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  th: { backgroundColor: colors.slateSoft },
+  td: { flex: 1, fontSize: 13, lineHeight: 18, color: colors.text, paddingHorizontal: 8, paddingVertical: 7 },
+  tdFirst: { flex: 1.6 },
+  thText: { fontWeight: '700', color: colors.textSub },
+  tableNote: { fontSize: 12.5, lineHeight: 18, color: colors.textSub, marginTop: 8 },
   headRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 14 },
   audioArea: { alignItems: 'center', paddingTop: 4 },
   audioTitle: { fontSize: 17, fontWeight: '600', color: colors.text, marginTop: 10, marginBottom: 2 },

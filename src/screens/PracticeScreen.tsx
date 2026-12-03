@@ -5,7 +5,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance 
 import { stopSpeaking } from '../audio';
 import { Part2Card, Part5Card, Part7Block } from '../components/QuestionCards';
 import { PatternPanel } from '../components/PatternPanel';
-import { DialoguePanel, MockPanel, P5Endless, Part6Panel } from '../components/PracticePanels';
+import { DialoguePanel, MockPanel, P5Endless, Part1Panel, Part6Panel } from '../components/PracticePanels';
+import { PART1 } from '../data/listeningPart1';
 import { SpeakingPanel } from '../components/SpeakingPanel';
 import { Button, Card, LevelTag, Pill, ProgressBar, ScreenTitle, Segmented, type IconName } from '../components/ui';
 import { WritingPanel } from '../components/WritingPanel';
@@ -15,6 +16,7 @@ import { DIALOGUES } from '../data/listeningDialogues';
 import { PART5_ALL as PART5 } from '../data/reading';
 import { PART7 } from '../data/part7';
 import { useNav, type PracticeSkill } from '../nav';
+import { useContentRev } from '../contentSync';
 import { useStore, type PartKey } from '../store';
 import { colors, font, radius, shadow } from '../theme';
 
@@ -35,7 +37,7 @@ export function PracticeScreen() {
   const [speakMode, setSpeakMode] = useState<'patterns' | 'scene'>('patterns');
   const [readPart, setReadPart] = useState<'p5' | 'p6' | 'p7' | 'mock'>('p5');
   const [p5Mode, setP5Mode] = useState<'seq' | 'random' | 'unsolved'>('seq');
-  const [listenPart, setListenPart] = useState<'p2' | 'p3'>('p2');
+  const [listenPart, setListenPart] = useState<'p1' | 'p2' | 'p3'>('p2');
   /** 本次開啟 App 後的作答紀錄（題目 id → 選的選項），切換技能也不會消失 */
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -74,8 +76,9 @@ export function PracticeScreen() {
           <View style={styles.listenRow}>
             {(
               [
-                { key: 'p2', title: 'Part 2 單句問答', sub: `${PART2.length} 題` },
-                { key: 'p3', title: 'Part 3/4 情境短對話', sub: `${DIALOGUES.length} 組／${DIALOGUES.reduce((n, d) => n + d.questions.length, 0)} 題` },
+                { key: 'p1', title: 'Part 1', sub: `圖片・${PART1.length} 題` },
+                { key: 'p2', title: 'Part 2', sub: `應答・${PART2.length} 題` },
+                { key: 'p3', title: 'Part 3/4', sub: `對話獨白・${DIALOGUES.reduce((n, d) => n + d.questions.length, 0)} 題` },
               ] as const
             ).map((it) => {
               const on = listenPart === it.key;
@@ -94,12 +97,14 @@ export function PracticeScreen() {
                   <Text style={[styles.listenTitle, on && { color: '#fff' }]} numberOfLines={1}>
                     {it.title}
                   </Text>
-                  <Text style={[styles.listenSub, on && { color: 'rgba(255,255,255,0.75)' }]}>{it.sub}</Text>
+                  <Text style={[styles.listenSub, on && { color: 'rgba(255,255,255,0.75)' }]} numberOfLines={1}>
+                    {it.sub}
+                  </Text>
                 </Pressable>
               );
             })}
           </View>
-          {listenPart === 'p2' ? <Quiz mode="p2" answers={answers} setAnswers={setAnswers} /> : <DialoguePanel />}
+          {listenPart === 'p1' ? <Part1Panel /> : listenPart === 'p2' ? <Quiz mode="p2" answers={answers} setAnswers={setAnswers} /> : <DialoguePanel />}
         </>
       ) : null}
       {skill === 'reading' ? (
@@ -174,11 +179,12 @@ function Quiz({
   setAnswers: React.Dispatch<React.SetStateAction<Record<string, string>>>;
 }) {
   const { state, recordAnswer, setProgress } = useStore();
+  const rev = useContentRev();
 
   // 高等級時，新解鎖的 750／900 題目排在最前面，接著才是 550 基礎複習
-  const p2 = useMemo(() => forLevel(PART2, state.level), [state.level]);
-  const p5 = useMemo(() => forLevel(PART5, state.level), [state.level]);
-  const p7 = useMemo(() => forLevel(PART7, state.level), [state.level]);
+  const p2 = useMemo(() => forLevel(PART2, state.level), [state.level, rev]);
+  const p5 = useMemo(() => forLevel(PART5, state.level), [state.level, rev]);
+  const p7 = useMemo(() => forLevel(PART7, state.level), [state.level, rev]);
   const total = mode === 'p2' ? p2.length : mode === 'p5' ? p5.length : p7.length;
 
   // 550 沿用舊的進度欄位（p2/p5/p7），750／900 各自分開記
@@ -312,8 +318,8 @@ const styles = StyleSheet.create({
   speakSeg: { alignSelf: 'flex-start', width: 260, marginBottom: 14 },
   subSeg: { alignSelf: 'stretch', marginBottom: 12 },
   modeRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  listenRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  listenOpt: { flex: 1, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 10, paddingHorizontal: 12 },
+  listenRow: { flexDirection: 'row', gap: 6, marginBottom: 14 },
+  listenOpt: { flex: 1, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, paddingVertical: 9, paddingHorizontal: 8 },
   listenOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   listenTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
   listenSub: { fontSize: 12, color: colors.textSub, marginTop: 2 },

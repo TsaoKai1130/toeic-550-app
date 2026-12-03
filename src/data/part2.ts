@@ -19,7 +19,7 @@ export interface Part2Question {
   explanation: string;
 }
 
-export const PART2: Part2Question[] = [
+const BASE: Part2Question[] = [
   {
     id: "p2-01",
     level: 550,
@@ -591,3 +591,84 @@ export const PART2: Part2Question[] = [
     explanation: "A or B 的選擇問句，高分答案常是「都可以」：Either works for me／Whichever you prefer。Yes 不能回答二選一；I met him in person 只是重複 in person。"
   }
 ];
+
+// ---------------- 第二批 50 題：多益真題常見陷阱 ----------------
+// 間接回答、否定問句、附加問句、提議、二選一、發音相近陷阱。
+// 一行一題：[等級, 題型, 問句, 中文, 正解, 正解中文, 誘答1, 中文, 誘答2, 中文, 解析]
+// 正解寫在第一個，程式會輪流放到 A／B／C。
+type Row2 = [Level, string, string, string, string, string, string, string, string, string, string];
+const ROWS2: Row2[] = [
+  // ---- 550 ----
+  [550, 'Where', 'Where should I put these boxes?', '這些箱子要放哪裡？', 'Just leave them by the door.', '放門邊就好。', 'About ten kilograms.', '大約十公斤。', 'Yes, I put them on.', '對，我穿上了。', '問 Where 要聽地點，by the door 是位置。陷阱：put them on 重複 put，但意思是「穿上」。'],
+  [550, 'When', 'When does the next train to Kaohsiung leave?', '下一班往高雄的火車何時開？', 'In about fifteen minutes.', '大約十五分鐘後。', 'From platform three.', '從三號月台。', 'A round-trip ticket, please.', '請給我來回票。', '問 When 要聽時間。From platform three 是地點，是 Where 的答案。'],
+  [550, 'Who', 'Who is in charge of the holiday party?', '誰負責尾牙／年終派對？', 'Ms. Lin from marketing.', '行銷部的林小姐。', 'It was charged to my card.', '刷我的卡。', 'Next Friday evening.', '下週五晚上。', '問 Who 要聽人。陷阱：charged 跟 charge 發音很像，但意思是「刷卡」。'],
+  [550, 'Indirect', 'Did you get my email about the meeting?', '你有收到我關於會議的信嗎？', "I haven't checked my inbox yet.", '我還沒看信箱。', 'Yes, at the meeting room.', '對，在會議室。', 'He sent a letter.', '他寄了一封信。', '多益常用「間接回答」：還沒看信箱＝還不知道。Yes 後面卻講地點，對不起來。'],
+  [550, 'Indirect', 'How much does it cost to ship this package?', '寄這個包裹要多少錢？', 'Ask the clerk at the counter.', '問櫃台的職員。', 'About three days.', '大約三天。', "It's a big ship.", '那是一艘大船。', '不知道答案時常說「去問某人」，這是多益常見的正解。ship 在這裡是「船」，是發音陷阱。'],
+  [550, 'Suggestion', "Why don't we order lunch from the new café?", '我們何不從新開的咖啡店訂午餐？', 'Sure, I heard it\'s good.', '好啊，聽說不錯。', 'Because it was closed.', '因為它關門了。', 'At twelve thirty.', '十二點半。', "Why don't we… 是「提議」，不是真的問原因。回答 Because 是陷阱。"],
+  [550, 'Choice', 'Should we take the train or drive?', '我們要搭火車還是開車？', 'The train is faster.', '火車比較快。', 'Yes, we should.', '對，我們應該。', 'About two hours.', '大約兩小時。', '二選一的問題不能用 Yes 回答，要直接選一個（或說理由）。'],
+  [550, 'Yes/No', 'Is the printer on the third floor working now?', '三樓的印表機現在能用了嗎？', 'Yes, it was fixed this morning.', '能，今天早上修好了。', 'I work on the third floor.', '我在三樓工作。', 'Please print two copies.', '請印兩份。', 'working 和 work 是陷阱，重複字常是錯的。'],
+  [550, 'Negative', "Aren't you going to the conference in Tokyo?", '你不是要去東京開會嗎？', 'No, Mr. Ota is going instead.', '不，改由太田先生去。', 'Yes, it was a great conference room.', '對，那是很棒的會議室。', 'By plane.', '搭飛機。', '否定問句照一般問句回答：有去就 Yes，沒去就 No。重點看後面說明對不對。'],
+  [550, 'Tag', 'The store opens at nine, doesn\'t it?', '店九點開門，對吧？', 'Actually, it opens at ten today.', '其實今天十點才開。', 'Yes, I opened the door.', '對，我開了門。', 'A large store.', '一家大店。', '附加問句是在確認，回答「其實今天十點」最自然。opened 是重複字陷阱。'],
+  [550, 'How', 'How do I get to the airport from here?', '從這裡怎麼去機場？', 'The airport bus stops right outside.', '機場巴士就停在外面。', 'About two hours ago.', '大約兩小時前。', 'I got it from the airport.', '我從機場拿到的。', '問 How 要聽「方法」。got it 是重複 get 的陷阱。'],
+  [550, 'Request', 'Could you help me carry these chairs?', '可以幫我搬這些椅子嗎？', "Sure, where do they go?", '好啊，要搬去哪？', 'Yes, they are comfortable.', '對，它們很舒服。', 'I carried a bag.', '我提了一個包包。', '請人幫忙，答應後反問細節最自然。'],
+  [550, 'Why', 'Why is the parking lot so full today?', '今天停車場為什麼這麼滿？', "There's a job fair in the building.", '大樓裡有就業博覽會。', 'About two hundred cars.', '大約兩百台車。', 'I parked next to you.', '我停在你旁邊。', '問 Why 要聽原因，不一定有 because。有活動所以車多。'],
+  [550, 'Offer', 'Would you like me to make copies of the agenda?', '要我幫你影印議程嗎？', "That would be great, thanks.", '那太好了，謝謝。', 'I like the cover.', '我喜歡封面。', 'It was copied yesterday.', '那是昨天影印的。', '別人提議幫忙，回答「太好了，謝謝」。'],
+  [550, 'Where', 'Where did you buy that laptop bag?', '你那個電腦包在哪裡買的？', 'At the mall near the station.', '車站附近的購物中心。', 'Last weekend.', '上週末。', 'It holds a lot.', '它很能裝。', '問 Where 要聽地點。Last weekend 是時間。'],
+  [550, 'When', 'When will the new menu be ready?', '新菜單什麼時候好？', 'The chef is still working on it.', '主廚還在弄。', 'At the front desk.', '在前台。', 'I already ate.', '我已經吃了。', '間接回答：主廚還在弄＝還不確定何時好。'],
+  [550, 'Who', 'Who left these documents on the copier?', '誰把這些文件留在影印機上？', 'They might be Mr. Han\'s.', '可能是韓先生的。', 'Two copies, please.', '請印兩份。', 'Yes, I left early.', '對，我提早離開了。', '問 Who 回答人名。left 在後者是「離開」，是一字多義陷阱。'],
+  [550, 'Indirect', 'Is the meeting still on for three o\'clock?', '會議還是三點嗎？', 'Let me check the calendar.', '我查一下行事曆。', 'Yes, it was on the table.', '對，在桌上。', 'For about an hour.', '大約一小時。', '「我查一下」是多益很常見的正解。'],
+  [550, 'Choice', 'Should we take a taxi or walk to the restaurant?', '我們要搭計程車還是走路去餐廳？', "It's only five minutes on foot.", '走路只要五分鐘。', 'Yes, we should.', '對，我們應該。', 'A table for four.', '四人桌。', '二選一的問題，用理由間接選「走路」。'],
+  [550, 'How long', 'How long will the repairs take?', '維修要多久？', 'About two days.', '大約兩天。', 'Since last week.', '從上週開始。', 'At the repair shop.', '在修理廠。', '問 How long 要聽「多久」。Since 是「從何時」。'],
+  [550, 'Suggestion', "Let's take a short break.", '我們稍微休息一下吧。', 'Good idea. I need some coffee.', '好主意，我需要咖啡。', 'It broke yesterday.', '它昨天壞了。', 'For a long time.', '很久了。', 'Let\'s 是提議，同意並補一句最自然。broke 和 break 是發音陷阱。'],
+  [550, 'What', 'What time does the bank close today?', '銀行今天幾點關門？', 'At four thirty.', '四點半。', 'Near the post office.', '在郵局附近。', 'I closed my account.', '我把帳戶關了。', '問 What time 要聽時間。closed 是重複字陷阱。'],
+  // ---- 750 ----
+  [750, 'Indirect', 'When is the quarterly report due?', '季報什麼時候要交？', "The deadline was extended to Friday.", '截止日延到週五了。', 'In the top drawer.', '在最上層抽屜。', 'It was a good quarter.', '這一季表現不錯。', '用「延到週五」回答時間。quarter 是重複字陷阱。'],
+  [750, 'Negative', "Didn't the shipment arrive yesterday?", '那批貨不是昨天就到了嗎？', "It's been delayed at customs.", '它在海關被延誤了。', 'Yes, I shipped it to you.', '對，我寄給你了。', 'A large order.', '一大筆訂單。', '否定問句常用「解釋狀況」回答：卡在海關＝還沒到。'],
+  [750, 'Tag', "You've met our new director, haven't you?", '你見過我們新的主任了吧？', 'Only briefly at the reception.', '只在歡迎會上簡短見過。', 'Directions to the office.', '去辦公室的路線。', 'Yes, we meet on Mondays.', '對，我們週一開會。', 'director 和 directions 發音相近，是陷阱。'],
+  [750, 'Choice', 'Do you want the report printed or sent by email?', '報告要印出來還是用電子郵件寄？', 'Email is fine.', '寄信就可以。', 'Yes, it was printed.', '對，印好了。', 'Thirty pages long.', '三十頁長。', '二選一，直接選 Email。Yes 不能回答二選一。'],
+  [750, 'Why', "Why hasn't the conference room been cleaned?", '會議室為什麼還沒打掃？', 'The cleaning crew is running late.', '清潔人員遲到了。', 'Yes, it was very clean.', '對，很乾淨。', 'For the conference call.', '為了電話會議。', '問 Why 要聽原因：清潔人員遲到。'],
+  [750, 'Indirect', 'Who will be replacing Ms. Tan while she\'s on leave?', 'Tan 小姐休假時誰代理？', "That hasn't been decided yet.", '還沒決定。', 'She left at noon.', '她中午離開了。', 'A new place.', '一個新地方。', '「還沒決定」是多益常見正解。leave／left 是重複字陷阱。'],
+  [750, 'Suggestion', 'How about holding the training session online?', '把訓練課程改成線上如何？', 'That would save on travel costs.', '那可以省下交通費。', 'It was held in May.', '它在五月舉行。', 'About thirty trainees.', '大約三十名學員。', 'How about 是提議，回答好處表示同意。'],
+  [750, 'Where', 'Where can I find last year\'s sales figures?', '去年的業績數字在哪裡？', "They're on the shared drive.", '在共用雲端硬碟裡。', 'They rose by ten percent.', '成長了百分之十。', 'Sales are up.', '業績上升。', '問 Where 要聽地點。業績數字成長是回答別的問題。'],
+  [750, 'Yes/No', 'Has the client signed the contract yet?', '客戶簽約了嗎？', 'She wants to review it one more time.', '她想再看一遍。', 'Yes, the sign is outside.', '對，招牌在外面。', 'A two-year contract.', '一份兩年合約。', '間接回答：還想再看＝還沒簽。sign 當「招牌」是一字多義陷阱。'],
+  [750, 'Request', 'Would you mind covering my shift on Saturday?', '你介意週六幫我代班嗎？', "Sorry, I'll be out of town.", '抱歉，我那天不在。', 'Yes, it was covered.', '對，有蓋住。', 'The night shift.', '夜班。', 'mind 問句，拒絕時說明理由最自然。'],
+  [750, 'How', 'How did the product demonstration go?', '產品示範進行得如何？', 'Several clients placed orders.', '好幾位客戶下了訂單。', 'Go straight ahead.', '直走。', 'At the trade show.', '在商展。', '問結果如何，用「有客戶下單」間接說很成功。'],
+  [750, 'Negative', "Isn't Mr. Reyes joining us for dinner?", 'Reyes 先生不是要跟我們吃晚餐嗎？', 'His flight was canceled.', '他的班機取消了。', 'Yes, it was delicious.', '對，很好吃。', 'At seven o\'clock.', '七點。', '用理由間接回答：班機取消＝不能來。'],
+  [750, 'What', 'What did you think of the new logo design?', '你覺得新的標誌設計怎麼樣？', 'The colors are a bit too bright.', '顏色有點太亮。', 'I think it\'s on the desk.', '我想它在桌上。', 'The designer is new.', '設計師是新來的。', '問意見要給評價。I think 是重複字陷阱。'],
+  [750, 'Statement', 'The air conditioner in Room 5 is making a strange noise.', '5 號室的冷氣發出怪聲。', "I'll call maintenance right away.", '我馬上打給維修部。', 'Yes, it was a nice room.', '對，那房間很棒。', 'Turn left at the end.', '走到底左轉。', '對方陳述問題，最自然的回應是處理它。'],
+  [750, 'Choice', 'Is the workshop on Tuesday or Thursday?', '工作坊是週二還是週四？', "It's been moved to next week.", '它改到下週了。', 'Yes, it is.', '是的。', 'In the workshop.', '在工作坊裡。', '二選一的問題，有時正解是「兩個都不是」。'],
+  [750, 'Indirect', 'How many people have signed up for the seminar?', '研討會有多少人報名？', 'Registration closes tomorrow.', '報名明天截止。', 'Sign here, please.', '請在這裡簽名。', 'It was a great seminar.', '研討會很棒。', '間接回答：明天才截止＝數字還沒確定。'],
+  // ---- 900 ----
+  [900, 'Indirect', 'Should we hire a temporary worker for the busy season?', '旺季要不要請臨時工？', 'Let\'s see what the budget allows.', '看預算允不允許吧。', 'It was a busy day.', '那天很忙。', 'Hire is spelled H-I-R-E.', 'hire 拼成 H-I-R-E。', '高分題常不直接說好或不好，而是說「看預算」。'],
+  [900, 'Negative', "Haven't the new safety guidelines been posted?", '新的安全規範不是已經公告了嗎？', 'Legal is still reviewing the wording.', '法務還在審文字。', 'Yes, I posted the letter.', '對，我寄了那封信。', 'Safety glasses are required.', '必須戴護目鏡。', '用理由間接回答：法務還在審＝還沒公告。posted 一字多義是陷阱。'],
+  [900, 'Tag', "The merger hasn't been announced publicly, has it?", '合併案還沒公開宣布，對吧？', 'Not until the board meets next week.', '要等下週董事會開完。', 'Yes, it was very loud.', '對，非常大聲。', 'In the public library.', '在公立圖書館。', '附加問句確認狀況，「要等董事會」表示還沒。public／publicly 是陷阱。'],
+  [900, 'Statement', "I can't find the keys to the supply cabinet.", '我找不到備品櫃的鑰匙。', 'Mr. Ito borrowed them this morning.', '伊藤先生早上借走了。', 'It supplies the whole region.', '它供應整個地區。', 'The key point is cost.', '重點是成本。', '對方說找不到，回答「誰拿走了」最有幫助。key point 是一字多義陷阱。'],
+  [900, 'Choice', 'Would you rather meet the client in person or over video?', '你比較想親自見客戶，還是視訊？', 'Whichever is more convenient for her.', '看她哪種比較方便。', 'Yes, she would.', '對，她會。', 'A new video camera.', '一台新攝影機。', '二選一的高分答案：「看對方方便」。'],
+  [900, 'Why', 'Why was the product launch moved up?', '產品發表為什麼提前？', 'A competitor is releasing a similar item.', '競爭對手要推出類似產品。', 'It was moved upstairs.', '它被搬到樓上。', 'At the launch event.', '在發表會上。', 'moved up＝提前；moved upstairs＝搬到樓上，是發音陷阱。'],
+  [900, 'Indirect', 'Who approved this expense?', '這筆費用是誰核准的？', 'It was under the limit, so it didn\'t need approval.', '金額在上限內，不用核准。', 'It was very expensive.', '它非常貴。', 'An approved list.', '一份核准名單。', '高分題：直接說明「不需要核准」，跳脫問句。'],
+  [900, 'Suggestion', "Why don't you ask IT to reset your password?", '你何不請資訊部幫你重設密碼？', "I already submitted a request.", '我已經提出申請了。', 'Because I forgot it.', '因為我忘了。', 'It passed the test.', '它通過測試了。', "Why don't you 是建議。回答 Because 是陷阱；「已經申請了」最自然。"],
+  [900, 'How', 'How soon can you deliver the replacement parts?', '替換零件最快多久能送到？', 'We can ship them overnight if needed.', '需要的話可以隔夜送達。', 'They were very soon.', '它們很快。', 'Part of the team.', '團隊的一部分。', 'How soon 問多快，「隔夜送達」最貼切。parts／part 是陷阱。'],
+  [900, 'Yes/No', 'Do you know if the venue has a projector?', '你知道場地有沒有投影機嗎？', "I'll confirm with the event coordinator.", '我跟活動統籌確認一下。', 'Yes, I know the way.', '對，我知道路。', 'It was a great project.', '那是很棒的專案。', '「我確認一下」是常見正解。project／projector 是發音陷阱。'],
+  [900, 'Statement', 'The quarterly figures look much better than expected.', '季報數字比預期好很多。', 'The new pricing must be working.', '新定價一定奏效了。', 'Yes, look at the figure skater.', '對，看那個花式滑冰選手。', 'Every three months.', '每三個月。', '對陳述做出合理推論。figure 一字多義是陷阱。'],
+  [900, 'What', 'What should we do with the leftover brochures?', '剩下的手冊該怎麼處理？', 'Keep them for the trade show in May.', '留到五月的商展用。', 'They left over an hour ago.', '他們一個多小時前走了。', 'A new brochure design.', '新的手冊設計。', 'leftover／left over 發音一樣，是陷阱。'],
+];
+const EXTRA2: Part2Question[] = ROWS2.map((r, i) => {
+  const [level, type, question, questionZh, ok, okZh, d1, d1Zh, d2, d2Zh, explanation] = r;
+  const list: [string, string][] = [[d1, d1Zh], [d2, d2Zh]];
+  const target = i % 3;
+  list.splice(target, 0, [ok, okZh]);
+  return {
+    id: `p2-x${String(i + 1).padStart(2, '0')}`,
+    level,
+    type,
+    question,
+    questionZh,
+    options: { A: list[0][0], B: list[1][0], C: list[2][0] },
+    optionsZh: { A: list[0][1], B: list[1][1], C: list[2][1] },
+    answer: 'ABC'[target] as Letter3,
+    explanation,
+  };
+});
+
+export const PART2: Part2Question[] = [...BASE, ...EXTRA2];
+

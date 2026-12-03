@@ -6,7 +6,7 @@ import type { Level } from './levels';
 // 想新增題目：複製一筆，id 不可重複；answer 只能是 'A' | 'B' | 'C' | 'D'。
 
 export type Letter4 = 'A' | 'B' | 'C' | 'D';
-export type Part5Topic = 'vocab' | 'pos' | 'tense' | 'prep' | 'conj' | 'cond';
+export type Part5Topic = 'vocab' | 'pos' | 'tense' | 'prep' | 'conj' | 'cond' | 'agree' | 'compare' | 'pron' | 'modal' | 'partic' | 'colloc';
 
 export const PART5_TOPIC_LABEL: Record<Part5Topic, string> = {
   vocab: '看意思選字',
@@ -15,6 +15,12 @@ export const PART5_TOPIC_LABEL: Record<Part5Topic, string> = {
   prep: 'at / on / in',
   conj: '連接前後句',
   cond: '要是當初…',
+  agree: '一個還是很多個',
+  compare: '比一比',
+  pron: '他／他的／他自己',
+  modal: 'can / must / should',
+  partic: '-ing 還是 -ed',
+  colloc: '固定搭配',
 };
 
 export interface Part5Question {

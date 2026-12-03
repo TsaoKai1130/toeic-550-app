@@ -5,6 +5,7 @@ import type { Level } from './data/levels';
 import { PART2 } from './data/part2';
 import { DIALOGUE_Q_MAP } from './data/listeningDialogues';
 import { P6_Q_MAP } from './data/part6';
+import { PART1 } from './data/listeningPart1';
 import { PART5_ALL } from './data/reading';
 import { PART7 } from './data/part7';
 import { VOCAB } from './data/vocab';
@@ -14,7 +15,7 @@ const STORAGE_KEY = 'toeic550:v1';
 
 export type PartKey = 'p2' | 'p5' | 'p7';
 /** 錯題本的分類：Part 2／5／7、單字（vw）、文法刷題（gd）、Part 6 短文（p6）、Part 3/4 短對話（p3） */
-export type MistakePart = PartKey | 'vw' | 'gd' | 'p6' | 'p3';
+export type MistakePart = PartKey | 'vw' | 'gd' | 'p6' | 'p3' | 'p1';
 
 /** 文法刷題營：每課的最佳成績 */
 export interface DrillStat {
@@ -481,6 +482,7 @@ export function useStore(): StoreValue {
 
 // ---------- 題庫查詢 ----------
 export const P2_MAP = new Map(PART2.map((q) => [q.id, q]));
+export const P1_MAP = new Map(PART1.map((q) => [q.id, q]));
 export const P5_MAP = new Map(PART5_ALL.map((q) => [q.id, q]));
 export { DIALOGUE_Q_MAP, P6_Q_MAP };
 export const P7_Q_MAP = new Map(

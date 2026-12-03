@@ -4,10 +4,14 @@ import { PHRASES } from '../src/data/phrases.ts';
 import { PART2 } from '../src/data/part2.ts';
 import { PART5 as PART5_BASE, PART5_TOPIC_LABEL } from '../src/data/part5.ts';
 import { PART5_EXTRA } from '../src/data/readingExtra.ts';
+import { PART5_EXTRA2 } from '../src/data/readingExtra2.ts';
 import { GRAMMAR_DRILLS, drillSentence, shuffledTiles } from '../src/data/grammarDrills.ts';
 import { PART6 } from '../src/data/part6.ts';
 import { DIALOGUES } from '../src/data/listeningDialogues.ts';
 import { PART7 } from '../src/data/part7.ts';
+import { PART1 } from '../src/data/listeningPart1.ts';
+import { isInsertBlank } from '../src/data/part6.ts';
+import { compareSemver, isNewer, parseSemver, mergeById, mergeContentPack, isContentPack, parseRelease, totalAdded, APK_FALLBACK_URL, fetchJson } from '../src/utils/updater.ts';
 import { GRAMMAR } from '../src/data/grammar.ts';
 import { PATTERNS, fillEn, fillZh } from '../src/data/patterns.ts';
 import { diffSpeech, normalizeWords, speechTip } from '../src/utils/speechDiff.ts';
@@ -20,7 +24,7 @@ import { SPEAKING } from '../src/data/speaking.ts';
 import { WRITING } from '../src/data/writing.ts';
 
 // 與 src/data/reading.ts 的 PART5_ALL 相同
-const PART5 = [...PART5_BASE, ...PART5_EXTRA];
+const PART5 = [...PART5_BASE, ...PART5_EXTRA, ...PART5_EXTRA2];
 const errors = [];
 const err = (m) => errors.push(m);
 const dups = (ids, label) => {
@@ -86,7 +90,9 @@ for (const q of PART2) {
   checkQ(q.id, q.options, q.answer, ['A', 'B', 'C'], [['question', q.question], ['questionZh', q.questionZh], ['explanation', q.explanation], ['type', q.type]]);
   for (const L of ['A', 'B', 'C']) if (!nonEmpty(q.optionsZh?.[L])) err(`${q.id} 缺少 optionsZh.${L}`);
 }
-expect('550 Part 2', lv550(PART2).length, 25);
+atLeast('550 Part 2', lv550(PART2).length, 25);
+atLeast('Part 2 總題數', PART2.length, 80);
+dups(PART2.map((q) => q.question.toLowerCase()), 'part2 題目');
 
 const lessonIds = new Set(GRAMMAR.map((g) => g.id));
 const JARGON = ['主詞', '受詞', '補語', '過去分詞', '現在分詞', '及物', '子句', '先行詞', '分詞構句', '假設語氣'];
@@ -106,8 +112,9 @@ for (const q of PART5) {
   if (q.explanationEn.split(/[.!?](\s|$)/).filter((x) => x && x.trim()).length > 4) err(`${q.id} explanationEn 太長，請保持 2–3 句`);
   jargonIn(q.id, 'explanation', q.explanation);
 }
+for (const q of PART2) jargonIn(q.id, 'explanation', q.explanation);
 atLeast('550 Part 5', lv550(PART5).length, 30);
-atLeast('Part 5 總題數', PART5.length, 200);
+atLeast('Part 5 總題數', PART5.length, 400);
 dups(PART5.map((q) => q.stem.toLowerCase()), 'part5 題幹');
 
 dups(PART7.map((p) => p.id), 'part7 passage');
@@ -116,11 +123,57 @@ dups(p7q.map((q) => q.id), 'part7 question');
 for (const p of PART7) {
   checkLevel(p.id, p.level);
   for (const f of ['kind', 'title', 'text', 'zh']) if (!nonEmpty(p[f])) err(`${p.id} 缺少 ${f}`);
-  if (p.questions.length < 2 || p.questions.length > 3) err(`${p.id} 題數應為 2–3 題`);
+  if (p.format === 'double') {
+    if (p.questions.length !== 5) err(`${p.id} 雙篇要 5 題`);
+    if (!p.docs || p.docs.length !== 2 || p.docs[0].label !== '文章一' || p.docs[1].label !== '文章二') err(`${p.id} 雙篇要有「文章一」「文章二」`);
+  } else if (p.questions.length < 2 || p.questions.length > 4) err(`${p.id} 題數應為 2–4 題`);
+  if (p.format === 'chain') {
+    const msgs = (p.docs ?? []).flatMap((d) => d.messages ?? []);
+    if (msgs.length < 4) err(`${p.id} 簡訊串至少 4 則`);
+    for (const m of msgs) if (!/^\d{1,2}:\d{2} [AP]M$/.test(m.time) || !nonEmpty(m.who) || !nonEmpty(m.text)) err(`${p.id} 簡訊要有時間＋發送者＋內容`);
+  }
+  if (p.format === 'table') {
+    const t = (p.docs ?? []).find((d) => d.table)?.table;
+    if (!t) err(`${p.id} 表格題缺少表格`);
+    else {
+      if (t.head.length < 2 || t.head.length > 4) err(`${p.id} 表格欄數要 2–4（窄螢幕）`);
+      for (const r of t.rows) if (r.length !== t.head.length) err(`${p.id} 表格列欄數不一致`);
+    }
+  }
+  for (const q of p.questions) jargonIn(q.id, 'explanation', q.explanation);
   for (const q of p.questions) checkQ(q.id, q.options, q.answer, ['A', 'B', 'C', 'D'], [['question', q.question], ['questionZh', q.questionZh], ['explanation', q.explanation], ['tip', q.tip]]);
 }
-expect('550 Part 7 篇數', lv550(PART7).length, 6);
-expect('550 Part 7 題數', lv550(PART7).flatMap((p) => p.questions).length, 15);
+atLeast('550 Part 7 篇數', lv550(PART7).length, 6);
+expect('550 Part 7 題數前 6 篇', lv550(PART7).slice(0, 6).flatMap((p) => p.questions).length, 15);
+atLeast('Part 7 篇數', PART7.length, 20);
+atLeast('Part 7 題數', p7q.length, 60);
+atLeast('Part 7 雙篇', PART7.filter((p) => p.format === 'double').length, 3);
+atLeast('Part 7 簡訊串', PART7.filter((p) => p.format === 'chain').length, 3);
+atLeast('Part 7 表格／帳單', PART7.filter((p) => p.format === 'table').length, 3);
+atLeast('Part 7 NOT 題', p7q.filter((q) => /\bNOT\b/.test(q.question)).length, 2);
+atLeast('Part 7 推論題', p7q.filter((q) => /suggested|implied|most likely|inferred|concluded/i.test(q.question)).length, 4);
+atLeast('Part 7 同義字題', p7q.filter((q) => /closest in meaning/i.test(q.question)).length, 2);
+
+// ---------- Part 1 照片描述 ----------
+dups(PART1.map((q) => q.id), 'part1');
+atLeast('Part 1 題數', PART1.length, 30);
+{
+  const vimg = readFileSync(new URL('../src/data/vocabImages.ts', import.meta.url), 'utf8');
+  const seenSent = new Set();
+  for (const q of PART1) {
+    checkLevel(q.id, q.level);
+    checkQ(q.id, q.options, q.answer, ['A', 'B', 'C', 'D'], [['scene', q.scene], ['explanation', q.explanation]]);
+    for (const L of ['A', 'B', 'C', 'D']) {
+      if (!nonEmpty(q.optionsZh?.[L])) err(`${q.id} 缺少 optionsZh.${L}`);
+      const t = q.options[L].toLowerCase();
+      if (seenSent.has(t)) err(`${q.id} 句子和別題重複：${q.options[L]}`);
+      seenSent.add(t);
+    }
+    if (!new RegExp(`^\\s*${q.image}: require`, 'm').test(vimg)) err(`${q.id} 圖片 ${q.image} 不存在`);
+    jargonIn(q.id, 'explanation', q.explanation);
+  }
+  dups(PART1.map((q) => q.image), 'part1 圖片');
+}
 
 // ---------- 文法 ----------
 dups(GRAMMAR.map((g) => g.id), 'grammar');
@@ -401,12 +454,13 @@ const grammarImgCount = checkImages('文法插畫', 'grammarImages.ts', 'grammar
   }
 }
 
-// ---------- 文法刷題營（200 題：20 課 × 10） ----------
+// ---------- 文法刷題營（300 題：20 課 × 15） ----------
 dups(GRAMMAR_DRILLS.map((d) => d.id), 'grammarDrills');
-expect('文法刷題總數', GRAMMAR_DRILLS.length, 200);
+dups(GRAMMAR_DRILLS.map((d) => drillSentence(d).toLowerCase()), 'grammarDrills 句子');
+expect('文法刷題總數', GRAMMAR_DRILLS.length, 300);
 for (const g of GRAMMAR) {
   const list = GRAMMAR_DRILLS.filter((d) => d.lessonId === g.id);
-  expect(`${g.id} 刷題數`, list.length, 10);
+  expect(`${g.id} 刷題數`, list.length, 15);
   for (const k of ['choice', 'spot_error', 'build']) if (!list.some((d) => d.kind === k)) err(`${g.id} 缺少題型 ${k}`);
 }
 for (const d of GRAMMAR_DRILLS) {
@@ -433,9 +487,11 @@ for (const d of GRAMMAR_DRILLS) {
 }
 const drillAns = GRAMMAR_DRILLS.filter((d) => d.kind === 'choice').map((d) => d.answer);
 
-// ---------- Part 6（10 篇 × 4 格） ----------
+// ---------- Part 6（20 篇 × 4 格，每篇一格整句插入） ----------
 dups(PART6.map((p) => p.id), 'part6');
-expect('Part 6 篇數', PART6.length, 10);
+atLeast('Part 6 篇數', PART6.length, 20);
+for (const p of PART6.slice(10)) if (p.blanks.filter(isInsertBlank).length !== 1) err(`${p.id} 要剛好一格整句插入`);
+atLeast('Part 6 整句插入格', PART6.flatMap((p) => p.blanks).filter(isInsertBlank).length, 10);
 const p6b = PART6.flatMap((p) => p.blanks);
 dups(p6b.map((b) => b.id), 'part6 blank');
 for (const p of PART6) {
@@ -452,11 +508,12 @@ for (const p of PART6) {
   }
 }
 
-// ---------- Part 3/4 情境短對話（12 組／30 題） ----------
+// ---------- Part 3/4 情境對話與獨白（30 組／90 題） ----------
 dups(DIALOGUES.map((d) => d.id), 'dialogues');
-expect('短對話組數', DIALOGUES.length, 12);
+atLeast('短對話組數', DIALOGUES.length, 30);
 const dq = DIALOGUES.flatMap((d) => d.questions);
-expect('短對話題數', dq.length, 30);
+atLeast('短對話題數', dq.length, 90);
+atLeast('Part 4 獨白組數', DIALOGUES.filter((d) => d.part === 4).length, 8);
 dups(dq.map((q) => q.id), 'dialogue question');
 for (const d of DIALOGUES) {
   checkLevel(d.id, d.level);
@@ -471,15 +528,70 @@ for (const d of DIALOGUES) {
   }
 }
 
+// ---------- 自動更新 updater 單元測試 ----------
+{
+  const t = (cond, msg) => { if (!cond) err(`updater 測試失敗：${msg}`); };
+  t(JSON.stringify(parseSemver('v1.2.3')) === '[1,2,3]', 'parseSemver v1.2.3');
+  t(JSON.stringify(parseSemver('1.2')) === '[1,2,0]', 'parseSemver 1.2');
+  t(compareSemver('1.2.0', '1.1.9') === 1, '1.2.0 > 1.1.9');
+  t(compareSemver('v1.10.0', '1.9.0') === 1, '1.10.0 > 1.9.0（數字比較不是字串）');
+  t(compareSemver('1.2.0', 'v1.2.0') === 0, '1.2.0 = v1.2.0');
+  t(compareSemver('1.2.0', '1.2.1') === -1, '1.2.0 < 1.2.1');
+  t(isNewer('2.0.0', '1.9.9') && !isNewer('1.2.0', '1.2.0') && !isNewer(undefined, '1.0.0'), 'isNewer');
+  const bank = [{ id: 'a' }, { id: 'b' }];
+  t(mergeById(bank, [{ id: 'b' }, { id: 'c' }, { id: 'c' }, null, { x: 1 }]) === 1 && bank.length === 3, 'mergeById 去重');
+  t(mergeById(bank, 'oops') === 0, 'mergeById 非陣列');
+  const banks = { part5: [{ id: 'p5-1' }], part2: [] };
+  const r = mergeContentPack({ packVersion: '1.2.1', part5: [{ id: 'p5-1' }, { id: 'p5-new' }], part2: [{ id: 'p2-new' }], vocab: [{ id: 'v-x' }] }, banks);
+  t(r.part5 === 1 && r.part2 === 1 && r.vocab === 0 && totalAdded(r) === 2, 'mergeContentPack 數量');
+  const r2 = mergeContentPack({ packVersion: '1.2.1', part5: [{ id: 'p5-new' }] }, banks);
+  t(totalAdded(r2) === 0, '同一包再套一次不會重複');
+  t(isContentPack({ packVersion: '1.2.0', part5: [] }) && !isContentPack({ packVersion: 'abc' }) && !isContentPack({ packVersion: '1.0.0', part5: {} }), 'isContentPack');
+  const rel = parseRelease({ tag_name: 'v1.3.0', assets: [{ name: 'notes.txt', browser_download_url: 'x' }, { name: 'toeic-550-app.apk', browser_download_url: 'https://e/apk' }] });
+  t(rel?.version === '1.3.0' && rel.url === 'https://e/apk' && rel.hasApk, 'parseRelease 有 APK');
+  const rel2 = parseRelease({ tag_name: 'v1.3.0', assets: [] });
+  t(rel2?.url === APK_FALLBACK_URL && !rel2.hasApk, 'parseRelease 備用連結');
+  t(parseRelease({ message: 'Not Found' }) === null, 'parseRelease 錯誤回應');
+  const slow = () => new Promise((res) => setTimeout(() => res({ ok: true, status: 200, json: async () => ({}) }), 500));
+  const okFetch = async () => ({ ok: true, status: 200, json: async () => ({ v: 1 }) });
+  const badFetch = async () => { throw new Error('offline'); };
+  const [a, b, c] = await Promise.all([fetchJson(slow, 'u', 50), fetchJson(okFetch, 'u'), fetchJson(badFetch, 'u')]);
+  t(a === null && b?.v === 1 && c === null, 'fetchJson 逾時／成功／離線');
+}
+
+// ---------- 線上題庫包 public/content-pack.json ----------
+const pack = JSON.parse(readFileSync(new URL('../public/content-pack.json', import.meta.url), 'utf8'));
+if (!isContentPack(pack)) err('content-pack.json 格式錯誤');
+{
+  const appJson = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'utf8'));
+  if (compareSemver(pack.packVersion, appJson.expo.version) > 0) err('content-pack 版本不能比 App 新太多');
+  for (const q of pack.part2 ?? []) {
+    checkLevel(q.id, q.level);
+    checkQ(q.id, q.options, q.answer, ['A', 'B', 'C'], [['question', q.question], ['questionZh', q.questionZh], ['explanation', q.explanation]]);
+    jargonIn(q.id, 'explanation', q.explanation);
+  }
+  for (const q of pack.part5 ?? []) {
+    checkLevel(q.id, q.level);
+    checkQ(q.id, q.options, q.answer, ['A', 'B', 'C', 'D'], [['stem', q.stem], ['stemZh', q.stemZh], ['explanation', q.explanation], ['whyNot', q.whyNot], ['grammarRule', q.grammarRule]]);
+    if (!(q.topic in PART5_TOPIC_LABEL)) err(`${q.id} topic 錯誤`);
+    jargonIn(q.id, 'explanation', q.explanation);
+  }
+  dups([...PART2, ...(pack.part2 ?? [])].map((q) => q.id), 'content-pack part2');
+  dups([...PART5, ...(pack.part5 ?? [])].map((q) => q.id), 'content-pack part5');
+  dups([...PART5, ...(pack.part5 ?? [])].map((q) => q.stem.toLowerCase()), 'content-pack part5 題幹');
+}
+
 const dist = (arr) => arr.reduce((m, a) => ((m[a] = (m[a] ?? 0) + 1), m), {});
 console.log('單字：', VOCAB.length, '等級', byLevel(VOCAB));
 console.log('片語：', PHRASES.length, '等級', byLevel(PHRASES));
+console.log('Part 1：', PART1.length, '題', byLevel(PART1), '答案', dist(PART1.map((q) => q.answer)));
 console.log('Part 2：', PART2.length, '題', byLevel(PART2), '答案', dist(PART2.map((q) => q.answer)));
 console.log('Part 5：', PART5.length, '題', byLevel(PART5), '答案', dist(PART5.map((q) => q.answer)));
 console.log('Part 7：', PART7.length, '篇', p7q.length, '題', byLevel(PART7), '答案', dist(p7q.map((q) => q.answer)));
 console.log('文法刷題：', GRAMMAR_DRILLS.length, '題', dist(GRAMMAR_DRILLS.map((d) => d.kind)), '四選一答案', dist(drillAns));
 console.log('Part 6：', PART6.length, '篇', p6b.length, '格', byLevel(PART6), '答案', dist(p6b.map((b) => b.answer)));
 console.log('Part 3/4：', DIALOGUES.length, '組', dq.length, '題', byLevel(DIALOGUES), '答案', dist(dq.map((q) => q.answer)));
+console.log('線上題庫包：v' + pack.packVersion, 'Part 2 +' + (pack.part2?.length ?? 0), 'Part 5 +' + (pack.part5?.length ?? 0), '｜updater 單元測試通過');
 console.log('換字句型框：', PATTERNS.length, '｜speechDiff 單元測試通過');
 console.log('插畫：單字', vocabImgCount, '張＋文法', grammarImgCount, '張｜articleExtractor／vocabQuiz 單元測試通過');
 console.log('文法課：', GRAMMAR.length, '（每課 5 步驟；550×8／750×6／900×6）', '｜常見問答：', QA_BANK.length);

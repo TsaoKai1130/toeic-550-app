@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stopSpeaking } from './src/audio';
+import { initContentSync } from './src/contentSync';
 import { NavContext, type NavParams, type TabKey } from './src/nav';
 import { SearchModal } from './src/components/SearchModal';
 import { GrammarScreen } from './src/screens/GrammarScreen';
@@ -122,6 +123,9 @@ function Shell() {
 }
 
 export default function App() {
+  React.useEffect(() => {
+    initContentSync();
+  }, []);
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />

@@ -485,7 +485,7 @@ function StepFlow({
           <Button label={primary.label} tone="dark" disabled={primary.disabled} onPress={primary.go} testID="gstep-next" style={styles.bigBtn} />
         ) : (
           <View style={{ gap: 10 }}>
-            <Button label="馬上連刷這課 10 題" icon="flash-outline" tone="dark" onPress={onDrill} testID="gstep-drill" style={styles.bigBtn} />
+            <Button label={`馬上連刷這課 ${drillsFor(lesson.id).length} 題`} icon="flash-outline" tone="dark" onPress={onDrill} testID="gstep-drill" style={styles.bigBtn} />
             <View style={{ flexDirection: 'row', gap: 10 }}>
               {onNext ? <Button label="下一課" icon="arrow-forward" tone="outline" onPress={onNext} testID="gstep-next-lesson" style={[styles.bigBtn, { flex: 1 }]} /> : null}
               <Button label="回文法列表" tone="outline" onPress={onClose} testID="gstep-done-list" style={[styles.bigBtn, { flex: 1 }]} />

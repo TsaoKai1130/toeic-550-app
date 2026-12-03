@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, IconBadge, LevelSwitcher, ScreenTitle, SectionLabel, type IconName } from '../components/ui';
+import { UpdateBanner, UpdateCard } from '../components/UpdatePanel';
 import { LEVELS } from '../data/levels';
 import { PHRASES } from '../data/phrases';
 import { CATEGORIES, VOCAB } from '../data/vocab';
@@ -138,6 +139,8 @@ export function HomeScreen() {
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <ScreenTitle title="今日任務" subtitle={`嗨 Kai，今天的目標是 ${lv.short} 分`} showSearch />
+
+      <UpdateBanner />
 
       <LevelSwitcher />
 
@@ -275,6 +278,8 @@ export function HomeScreen() {
           <Text style={styles.remMsg}>{reminderMsg ?? '網頁版不會跳通知；裝到手機後就會每天準時提醒。'}</Text>
         ) : null}
       </Card>
+
+      <UpdateCard />
 
       <Pressable onPress={confirmReset} style={{ marginTop: 10, alignSelf: 'center', padding: 8 }}>
         <Text style={styles.reset}>重設全部進度</Text>

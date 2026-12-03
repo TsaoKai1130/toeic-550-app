@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { speakSequence, stopSpeaking, type Speed } from '../audio';
-import { Part2Card, Part5Card, Part5Explain, Part7Block } from '../components/QuestionCards';
+import { Part1Card, Part2Card, Part5Card, Part5Explain, Part7Block } from '../components/QuestionCards';
+import { VOCAB_IMAGES } from '../data/vocabImages';
 import { ChoiceList } from '../components/ChoiceList';
 import { DrillCard } from '../components/GrammarDrill';
 import { DialoguePlayer, DialogueScript, Part6Text } from '../components/PracticeCards';
@@ -11,7 +12,7 @@ import { GRAMMAR } from '../data/grammar';
 import { DRILL_KIND_LABEL, DRILL_MAP, drillSentence } from '../data/grammarDrills';
 import { PART5_TOPIC_LABEL } from '../data/part5';
 import { useNav } from '../nav';
-import { DIALOGUE_Q_MAP, P2_MAP, P5_MAP, P6_Q_MAP, P7_Q_MAP, useStore, type Mistake, type MistakePart } from '../store';
+import { DIALOGUE_Q_MAP, P1_MAP, P2_MAP, P5_MAP, P6_Q_MAP, P7_Q_MAP, useStore, type Mistake, type MistakePart } from '../store';
 import { weakLessons } from './GrammarScreen';
 import { makeChoices } from '../utils/vocabQuiz';
 import { ALL_QUIZ_ITEMS, BANK, toQuizItem } from '../vocabBank';
@@ -21,6 +22,7 @@ type Filter = 'all' | MistakePart;
 
 const PART_LABEL: Record<MistakePart, string> = {
   vw: '單字快測／7 秒 PK',
+  p1: 'Part 1 照片描述',
   p2: 'Part 2 聽力問答',
   p5: 'Part 5 文法與單字',
   p7: 'Part 7 短篇閱讀',
@@ -28,8 +30,8 @@ const PART_LABEL: Record<MistakePart, string> = {
   p6: 'Part 6 短文填空',
   p3: 'Part 3/4 短對話',
 };
-const ORDER: MistakePart[] = ['gd', 'vw', 'p2', 'p3', 'p5', 'p6', 'p7'];
-const SHORT: Record<MistakePart, string> = { gd: '文法', vw: '單字', p2: 'P2', p3: 'P3/4', p5: 'P5', p6: 'P6', p7: 'P7' };
+const ORDER: MistakePart[] = ['gd', 'vw', 'p1', 'p2', 'p3', 'p5', 'p6', 'p7'];
+const SHORT: Record<MistakePart, string> = { gd: '文法', vw: '單字', p1: 'P1', p2: 'P2', p3: 'P3/4', p5: 'P5', p6: 'P6', p7: 'P7' };
 
 export function MistakesScreen() {
   const { state, removeMistake, recordAnswer } = useStore();
@@ -246,6 +248,7 @@ export function MistakesScreen() {
 
 function isCorrect(m: Mistake, choice: string): boolean {
   if (m.part === 'vw') return choice === m.qid;
+  if (m.part === 'p1') return P1_MAP.get(m.qid)?.answer === choice;
   if (m.part === 'p2') return P2_MAP.get(m.qid)?.answer === choice;
   if (m.part === 'p5') return P5_MAP.get(m.qid)?.answer === choice;
   if (m.part === 'gd') return choice === 'ok';
@@ -270,6 +273,10 @@ function RetestCard({
   onSelect: (c: string) => void;
 }) {
   if (m.part === 'vw') return <WordRetest id={m.qid} selected={selected} onSelect={onSelect} />;
+  if (m.part === 'p1') {
+    const q = P1_MAP.get(m.qid);
+    return q ? <Part1Card q={q} selected={selected} onSelect={onSelect} header="錯題重測｜Part 1" /> : null;
+  }
   if (m.part === 'p2') {
     const q = P2_MAP.get(m.qid);
     return q ? <Part2Card q={q} selected={selected} onSelect={onSelect} header="錯題重測｜Part 2" /> : null;
@@ -389,6 +396,34 @@ function MistakeItem({
         <AudioPair text={e.en} />
         <ExplainBox title="記憶法">{e.hook}</ExplainBox>
         <ExplainBox title="例句" icon="briefcase-outline">{`${e.example}\n${e.exampleZh}`}</ExplainBox>
+      </>
+    );
+  } else if (m.part === 'p1') {
+    const q = P1_MAP.get(m.qid);
+    if (!q) return null;
+    title = q.options[q.answer];
+    sub = `照片：${q.scene}`;
+    body = (
+      <>
+        <Image source={VOCAB_IMAGES[q.image]} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 12, marginBottom: 10 }} resizeMode="cover" />
+        <Text style={styles.answerLine}>
+          正確答案：({q.answer}) {q.options[q.answer]}
+        </Text>
+        {(['A', 'B', 'C', 'D'] as const).map((k) => (
+          <Text key={k} style={[styles.optLine, k === q.answer && styles.optCorrect]}>
+            ({k}) {q.options[k]}　{q.optionsZh[k]}
+          </Text>
+        ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, flexWrap: 'wrap' }}>
+          <Button
+            label="再聽一次"
+            icon="volume-high"
+            tone="ghost"
+            onPress={() => speakSequence((['A', 'B', 'C', 'D'] as const).map((k) => `${k}. ${q.options[k]}`), speed)}
+          />
+          <SpeedToggle speed={speed} onChange={setSpeed} />
+        </View>
+        <ExplainBox title="解析">{q.explanation}</ExplainBox>
       </>
     );
   } else if (m.part === 'p2') {

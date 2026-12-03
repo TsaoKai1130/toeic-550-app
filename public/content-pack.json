@@ -1,0 +1,77 @@
+{
+  "packVersion": "1.2.0",
+  "updatedAt": "2026-12-03",
+  "notes": "線上題庫包：App 啟動或按「檢查更新」時自動下載，新題目直接加入練習，不用重裝。",
+  "part1": [],
+  "part2": [
+    {
+      "id": "p2-r01",
+      "level": 550,
+      "type": "Where",
+      "question": "Where should I leave these boxes?",
+      "questionZh": "這些箱子我該放在哪裡？",
+      "options": { "A": "Next to the elevator, please.", "B": "Yes, they are heavy.", "C": "About ten boxes." },
+      "optionsZh": { "A": "請放在電梯旁邊。", "B": "對，它們很重。", "C": "大約十個箱子。" },
+      "answer": "A",
+      "explanation": "問 Where 要聽「地點」。Next to the elevator 是地點。Yes 開頭不能回答 Where；About ten 是數量。"
+    },
+    {
+      "id": "p2-r02",
+      "level": 750,
+      "type": "Suggestion",
+      "question": "Why don't we ask Ms. Liu to lead the training?",
+      "questionZh": "我們何不請劉小姐帶這次訓練？",
+      "options": { "A": "Because it starts at nine.", "B": "She's on vacation that week.", "C": "The training room is upstairs." },
+      "optionsZh": { "A": "因為九點開始。", "B": "她那週在休假。", "C": "訓練教室在樓上。" },
+      "answer": "B",
+      "explanation": "Why don't we 是「提議」，不是問原因。她那週休假＝間接表示不行。Because 開頭是陷阱。"
+    }
+  ],
+  "part5": [
+    {
+      "id": "p5r-001",
+      "level": 550,
+      "topic": "vocab",
+      "grammarRule": "退貨要附上什麼 → receipt",
+      "stem": "Customers must show the original ____ to return an item.",
+      "stemZh": "顧客退貨時必須出示原始收據。",
+      "options": { "A": "recipe", "B": "receipt", "C": "receiver", "D": "reception" },
+      "answer": "B",
+      "explanation": "退貨要給店員看 **receipt**（收據）。",
+      "whyNot": "recipe 食譜／receiver 接收者／reception 櫃台。",
+      "explanationEn": "To return an item, you show the receipt."
+    },
+    {
+      "id": "p5r-002",
+      "level": 750,
+      "topic": "pos",
+      "grammarRule": "has been ____ → 放 -ed",
+      "stem": "The board meeting has been ____ until next Thursday.",
+      "stemZh": "董事會已延到下週四。",
+      "options": { "A": "postpone", "B": "postponing", "C": "postponed", "D": "postpones" },
+      "answer": "C",
+      "explanation": "會議是「被延後」→ has been **postponed**。",
+      "whyNot": "has been 後面不放原形、-ing 或 -s。",
+      "explanationEn": "The meeting is postponed by someone, so has been postponed.",
+      "lessonId": "g4"
+    },
+    {
+      "id": "p5r-003",
+      "level": 900,
+      "topic": "conj",
+      "grammarRule": "前後相反 → whereas",
+      "stem": "Sales rose sharply in Asia, ____ they fell slightly in Europe.",
+      "stemZh": "亞洲銷售大增，而歐洲則小幅下滑。",
+      "options": { "A": "whereas", "B": "because", "C": "so that", "D": "unless" },
+      "answer": "A",
+      "explanation": "一邊漲、一邊跌，前後相反 → **whereas**。",
+      "whyNot": "because 原因／so that 目的／unless 除非。",
+      "explanationEn": "Whereas joins two opposite facts."
+    }
+  ],
+  "part6": [],
+  "part7": [],
+  "dialogues": [],
+  "grammarDrills": [],
+  "vocab": []
+}
