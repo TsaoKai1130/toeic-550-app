@@ -1,0 +1,91 @@
+name: Build Android release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      NODE_ENV: production
+      GRADLE_OPTS: -Xmx4g -Dorg.gradle.daemon=false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - name: Typecheck and data check
+        run: |
+          npx tsc --noEmit
+          npm run check-data
+
+      - name: Expo prebuild (android)
+        run: npx expo prebuild --platform android --non-interactive --no-install
+
+      - name: Gradle settings
+        run: |
+          cd android
+          {
+            echo ""
+            echo "org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+            echo "reactNativeArchitectures=arm64-v8a,armeabi-v7a"
+          } >> gradle.properties
+          tail -5 gradle.properties
+
+      - name: assembleRelease (JS bundle + images packed into the APK)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign release APK
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          IN=android/app/build/outputs/apk/release/app-release.apk
+          ls -l "$IN"
+          if [ -n "${KS_B64:-}" ] && [ -n "${KS_PASS:-}" ]; then
+            echo "$KS_B64" | base64 -d > release.p12
+            KS_TYPE=PKCS12
+          else
+            echo "::warning::No keystore secret; generating a one-off release key (updates will need uninstall first)."
+            KS_PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -v -storetype PKCS12 -keystore release.p12 -alias toeic550 -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" -dname "CN=TOEIC 550 App, O=Kai, C=TW"
+            KS_TYPE=PKCS12
+          fi
+          "$BT/zipalign" -f -p 4 "$IN" aligned.apk
+          "$BT/apksigner" sign --ks release.p12 --ks-type "$KS_TYPE" --ks-pass "pass:$KS_PASS" --out toeic-550-app.apk aligned.apk
+          "$BT/apksigner" verify --verbose --print-certs toeic-550-app.apk
+          rm -f release.p12 aligned.apk
+          unzip -l toeic-550-app.apk | grep -E "index.android.bundle|AndroidManifest.xml|META-INF/" || true
+          echo "JPEG drawables/assets in APK: $(unzip -l toeic-550-app.apk | grep -ciE 'vocab_v[0-9]+|grammar_g[0-9]+|assets/vocab|assets/grammar')"
+          ls -l toeic-550-app.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: toeic-550-app-apk
+          path: toeic-550-app.apk
+          if-no-files-found: error

@@ -1,0 +1,208 @@
+// 新手常見問答：多益 + 日常英文最常卡住的問題（白話中文 + 簡單英文）
+// 想新增問答：複製一筆，id 不可重複；keywords 放使用者可能會打的關鍵字（中英文都可以）。
+
+export interface QA {
+  id: string;
+  /** 問題（繁體中文） */
+  q: string;
+  keywords: string[];
+  answerZh: string;
+  answerEn: string;
+  example?: { en: string; zh: string };
+  /** 相關文法課 id（g1–g8），可省略 */
+  lessonId?: string;
+}
+
+export const QA_BANK: QA[] = [
+  {
+    id: 'qa01',
+    q: 'in / on / at 到底怎麼分？',
+    keywords: ['in', 'on', 'at', '介系詞', '時間', '地點', 'in on at'],
+    answerZh: '口訣「點 at、天 on、月年 in」。at 9:00（時刻）、on Monday（星期、日期）、in June / in 2026（月份、年份）。地點：at 小地點、on 樓層或街道、in 大範圍或空間裡面。',
+    answerEn: 'At = a point in time (at 9:00). On = a day or date (on Monday). In = a month or year (in June). For places: at a point, on a floor or street, in an area or inside something.',
+    example: { en: 'See you at 7 on Friday.', zh: '週五七點見。' },
+    lessonId: 'g5',
+  },
+  {
+    id: 'qa02',
+    q: '為什麼這裡要用 -ly（副詞）？',
+    keywords: ['ly', '-ly', '副詞', 'adverb', '為什麼用 -ly', '詞性'],
+    answerZh: '-ly 就像中文的「……地」，用來說「動作怎麼做」：speak clearly = 清楚地說。句子裡已經有「誰＋做什麼」，空格又在動作旁邊，就選 -ly。但如果空格後面是一個東西（a ____ plan），要用「怎樣的」clear，不能用 -ly。',
+    answerEn: 'Most -ly words are adverbs. They describe how an action is done or how strong an adjective is. If the sentence already has a subject and a verb, the blank is often an adverb. Before a noun, use an adjective instead.',
+    example: { en: 'Please drive carefully.', zh: '請小心開車。' },
+    lessonId: 'g2',
+  },
+  {
+    id: 'qa03',
+    q: '形容詞要放在哪裡？',
+    keywords: ['形容詞', 'adjective', 'adj', '詞性', '名詞前'],
+    answerZh: '形容詞有兩個固定位置：① 名詞前面（a clear plan）② be 動詞後面（The plan is clear）。看到「a / the + ____ + 名詞」，空格九成是形容詞。',
+    answerEn: 'Adjectives go before a noun (a clear plan) or after “be” (The plan is clear). If you see “a / the + ____ + noun”, the blank is usually an adjective.',
+    example: { en: 'It was a great trip.', zh: '那是一趟很棒的旅行。' },
+    lessonId: 'g2',
+  },
+  {
+    id: 'qa04',
+    q: '被動語態什麼時候用？',
+    keywords: ['被動', 'passive', 'be p.p.', '過去分詞', '被'],
+    answerZh: '東西自己不會做這件事，是「被」人處理的，就用 was / is / will be + 動詞的「完成樣子」（shipped、sent、done）。包裹不會自己寄 → The package was shipped.（包裹被寄出了）。公告、物流信件最常出現。',
+    answerEn: 'Use the passive (be + past participle) when the subject receives the action. A package cannot ship itself, so we say “The package was shipped.”',
+    example: { en: 'The meeting was canceled.', zh: '會議被取消了。' },
+    lessonId: 'g4',
+  },
+  {
+    id: 'qa05',
+    q: '現在完成式（have + p.p.）是什麼意思？',
+    keywords: ['完成式', '現在完成式', 'have', 'has', 'since', 'for', 'present perfect'],
+    answerZh: '意思是「從以前一直到現在」或「已經做完了」。看到 since（自從）、for + 一段時間、already（已經）就用 have / has + 動詞的「完成樣子」（lived、finished、done）。',
+    answerEn: 'The present perfect connects the past to now. Use it with “since”, “for + a period”, or “already”: have / has + past participle.',
+    example: { en: 'I have lived here for five years.', zh: '我住在這裡五年了。' },
+    lessonId: 'g3',
+  },
+  {
+    id: 'qa06',
+    q: 'because 和 because of 差在哪？',
+    keywords: ['because', 'because of', 'despite', 'although', '連接詞', '介系詞'],
+    answerZh: '看後面有沒有「動作」：後面是一句完整的話（誰＋做什麼，例如 it rained）用 because；後面只是一個東西（the rain）用 because of。although／despite 也一樣：although 接一句話，despite 接一個東西。',
+    answerEn: 'Use “because” before a clause (subject + verb) and “because of” before a noun. The same rule works for “although” (clause) and “despite” (noun).',
+    example: { en: 'We stayed in because of the rain.', zh: '因為下雨，我們待在室內。' },
+    lessonId: 'g6',
+  },
+  {
+    id: 'qa07',
+    q: 'by 和 until 怎麼分？',
+    keywords: ['by', 'until', '截止', '期限', 'deadline'],
+    answerZh: 'by＝最晚在那之前「完成一次」（交報告 by Friday）；until＝動作「一直持續」到那時（營業 until 9 P.M.）。',
+    answerEn: '“By” is a deadline for a one-time action (submit it by Friday). “Until” means an action continues up to that time (open until 9 P.M.).',
+    example: { en: 'Please reply by Monday.', zh: '請在週一前回覆。' },
+    lessonId: 'g5',
+  },
+  {
+    id: 'qa08',
+    q: '多益 Part 2 聽不懂怎麼辦？',
+    keywords: ['part 2', '聽力', 'listening', '聽不懂', '5w1h', 'who', 'where', 'when'],
+    answerZh: '只要先抓「第一個字」：Who → 人、Where → 地點、When → 時間、Why → 原因、How → 方法。聽到 Where，就把「不是地點」的選項全部刪掉，很多題就能答對。',
+    answerEn: 'Focus on the first word of the question: Who (a person), Where (a place), When (a time), Why (a reason), How (a way). Remove answers that do not match.',
+    example: { en: 'Where is the meeting? — In Room 5.', zh: '會議在哪裡？——在五號會議室。' },
+  },
+  {
+    id: 'qa09',
+    q: '單字一直背不起來怎麼辦？',
+    keywords: ['背單字', '記不住', '單字', 'vocabulary', 'memory', '遺忘', '複習'],
+    answerZh: '用三招：① 字根聯想（re- 回 + fund 錢 → 退款）② 一定要「唸出聲」並聽發音 ③ 照遺忘曲線複習：1 天、3 天、7 天、14 天後再看一次。App 的「到期複習」就是幫你做這件事。',
+    answerEn: 'Use roots and stories (re- = back + fund = money → refund), say words out loud, and review on a schedule: after 1, 3, 7, and 14 days.',
+  },
+  {
+    id: 'qa10',
+    q: 'Part 7 文章太長看不完？',
+    keywords: ['part 7', '閱讀', 'reading', '看不完', '時間', '技巧'],
+    answerZh: '不要從頭讀到尾！先看題目、圈出關鍵字（日期、人名、數字），再回文章找那個字附近的句子。目的題看第一段，Not true 題最後做。',
+    answerEn: 'Read the questions first. Find key words (dates, names, numbers), then look for them in the text. Purpose questions are usually answered in the first paragraph.',
+  },
+  {
+    id: 'qa11',
+    q: 'a 和 an 怎麼選？',
+    keywords: ['a', 'an', '冠詞', 'article'],
+    answerZh: '看「發音」不是看字母：母音開頭的音用 an（an apple、an hour），子音開頭的音用 a（a university，因為唸 you-）。',
+    answerEn: 'Choose by sound, not spelling: “an” before a vowel sound (an hour), “a” before a consonant sound (a university).',
+    example: { en: 'I have an idea!', zh: '我有個主意！' },
+  },
+  {
+    id: 'qa12',
+    q: '動詞什麼時候要加 s？',
+    keywords: ['加 s', '第三人稱', 'he she it', '現在式', 'every day'],
+    answerZh: '說平常的事、而且做這件事的是「一個人或一樣東西」（he / she / it、the store）時，動作字要加 s：She works here.（她在這裡上班）The store opens at 9.（店九點開）',
+    answerEn: 'In the simple present, add -s to the verb when the subject is he, she, it, or a singular noun: She works here.',
+    example: { en: 'My brother plays guitar.', zh: '我哥哥彈吉他。' },
+    lessonId: 'g3',
+  },
+  {
+    id: 'qa13',
+    q: 'look forward to 後面為什麼接 -ing？',
+    keywords: ['look forward to', 'to + ing', 'ing', '期待'],
+    answerZh: '這裡的 to 是「介系詞」，介系詞後面要接名詞或 V-ing，所以是 look forward to seeing you，不是 to see。',
+    answerEn: 'In “look forward to”, “to” is a preposition, so it is followed by a noun or an -ing form: I look forward to seeing you.',
+    example: { en: 'I look forward to meeting you.', zh: '期待與你見面。' },
+  },
+  {
+    id: 'qa14',
+    q: 'schedule 有哪些常用說法？',
+    keywords: ['schedule', '行程', '時間表', 'on schedule', 'behind schedule'],
+    answerZh: 'on schedule＝準時、照進度；behind schedule＝進度落後；ahead of schedule＝提前；schedule a meeting＝安排會議。',
+    answerEn: 'On schedule = on time. Behind schedule = late. Ahead of schedule = early. Schedule a meeting = plan a meeting for a time.',
+    example: { en: 'The project is behind schedule.', zh: '專案進度落後了。' },
+  },
+  {
+    id: 'qa15',
+    q: 'confirm 怎麼用？',
+    keywords: ['confirm', '確認', 'confirmation'],
+    answerZh: 'confirm＝確認（一起敲定）。常見：confirm a reservation（確認預約）、confirm the time（確認時間）。名詞 confirmation＝確認信。',
+    answerEn: '“Confirm” means to make sure something is correct or final: confirm a reservation, confirm the time. The noun is “confirmation”.',
+    example: { en: 'Can you confirm the address?', zh: '你可以確認一下地址嗎？' },
+  },
+  {
+    id: 'qa16',
+    q: '比較級什麼時候加 -er，什麼時候用 more？',
+    keywords: ['比較級', 'more', 'er', 'than', '最高級', 'most'],
+    answerZh: '短字加 -er（cheap → cheaper），長字前面加 more（expensive → more expensive）。看到 than 就是比較級；三個以上比用 the -est / the most。',
+    answerEn: 'Short adjectives add -er (cheaper); longer ones use “more” (more expensive). “Than” signals a comparative. For three or more, use the -est / the most.',
+    example: { en: 'The MRT is faster than the bus.', zh: '捷運比公車快。' },
+    lessonId: 'g8',
+  },
+  {
+    id: 'qa17',
+    q: 'her 有兩種意思？',
+    keywords: ['her', 'hers', '代名詞', '所有格', '受格', 'pronoun'],
+    answerZh: '對！her 放名詞前＝「她的」（her bag）；放動詞或介系詞後＝「她」（I called her）。hers＝她的東西，後面不接名詞。',
+    answerEn: 'Yes. Before a noun, “her” means “belonging to her” (her bag). After a verb or preposition, it means “her” as an object (I called her). “Hers” stands alone.',
+    example: { en: 'Is this her bag? — Yes, it’s hers.', zh: '這是她的包包嗎？——對，是她的。' },
+    lessonId: 'g7',
+  },
+  {
+    id: 'qa18',
+    q: '一天只有 1 小時，怎麼分配最有效？',
+    keywords: ['讀書計畫', '時間分配', '一小時', 'plan', '怎麼讀'],
+    answerZh: '20 分鐘單字（含到期複習）＋ 20 分鐘 Part 2 聽力 ＋ 20 分鐘 Part 5 / 7 閱讀。每天固定時間做，比一次讀很久更有效。',
+    answerEn: 'Spend 20 minutes on vocabulary (including reviews), 20 minutes on Part 2 listening, and 20 minutes on Part 5 / 7 reading. Study at the same time every day.',
+  },
+  {
+    id: 'qa19',
+    q: '不會的題目可以猜嗎？',
+    keywords: ['猜', '猜題', 'guess', '技巧', '答題'],
+    answerZh: '可以，而且一定要猜！多益答錯不扣分。不會的題目先刪掉明顯錯的選項再猜，絕對不要空白。',
+    answerEn: 'Yes! There is no penalty for wrong answers on the TOEIC. Remove the clearly wrong options, then guess. Never leave a question blank.',
+  },
+  {
+    id: 'qa20',
+    q: 'Can I...? 和 Could you...? 怎麼回答？',
+    keywords: ['could you', 'can i', '請求', 'request', '回答', 'sure'],
+    answerZh: '這是「請求」，常見回答：Sure.／Of course.／No problem.（好）、Sorry, I can’t.（抱歉不行）。Part 2 常考，要選「有回應請求」的答案。',
+    answerEn: 'These are requests. Common answers: “Sure.”, “Of course.”, “No problem.”, or “Sorry, I can’t.” Choose the answer that responds to the request.',
+    example: { en: 'Could you open the window? — Sure.', zh: '可以開一下窗戶嗎？——好啊。' },
+  },
+  {
+    id: 'qa21',
+    q: 'Why don’t we...? 是在問原因嗎？',
+    keywords: ['why don\'t we', 'why don’t we', '提議', 'suggestion', 'why'],
+    answerZh: '不是！Why don’t we…? 是「我們要不要…？」的提議，回答 Good idea.／Sure. 就對了。',
+    answerEn: 'No. “Why don’t we…?” is a suggestion (“Let’s…”). Answer with “Good idea.” or “Sure.”',
+    example: { en: 'Why don’t we get some lunch? — Good idea!', zh: '我們要不要去吃午餐？——好主意！' },
+  },
+  {
+    id: 'qa22',
+    q: '-tion、-ment 結尾是什麼詞性？',
+    keywords: ['tion', 'ment', 'ness', 'ity', '字尾', '名詞', 'noun', 'suffix'],
+    answerZh: '-tion、-ment、-ness、-ity 幾乎都是名詞（information、payment、kindness、quality）。看到 the / your 後面的空格，就找這些字尾。',
+    answerEn: '-tion, -ment, -ness, and -ity usually mark nouns (information, payment, kindness, quality). Look for them after “the” or “your”.',
+    lessonId: 'g2',
+  },
+  {
+    id: 'qa23',
+    q: 'will 和 be going to 有差嗎？',
+    keywords: ['will', 'be going to', '未來式', 'future', 'going to'],
+    answerZh: '多益中兩個都表示未來。日常口語：臨時決定用 will（I’ll get it!），早就計畫好的用 be going to（I’m going to visit Japan.）。',
+    answerEn: 'Both talk about the future. Use “will” for quick decisions (I’ll get it!) and “be going to” for plans you already made (I’m going to visit Japan).',
+    example: { en: 'I’m going to start a new job next month.', zh: '我下個月要開始新工作。' },
+    lessonId: 'g3',
+  },
+];
